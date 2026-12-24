@@ -17,7 +17,8 @@ no OAuth secret, and no Discord login are needed or accepted.
 
 ## Install (end users)
 
-1. Download `Custom-Discord-RPCs-Setup-1.0.0.exe`.
+1. Download
+   [`Custom-Discord-RPCs-Setup-1.0.0.exe`](https://github.com/LeonardoDecap/custom-discord-rpcs/releases/latest).
 2. Run it. The installer is per-user (no administrator prompt) and includes
    everything the app needs. **Python is not required.**
 3. Choose the optional tasks: desktop shortcut, and "Start with Windows".

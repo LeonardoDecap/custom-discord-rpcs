@@ -22,7 +22,7 @@ HOWTO_STEPS = (
     ("Upload your artwork",
      "Open Rich Presence \u2192 Art Assets and add an image. Use its asset key (for example my_cover) or a direct https image URL."),
     ("Keep Discord open",
-     "Rich Presence connects through the local Discord desktop pipe. The browser helper only adds website and cloud Fortnite detection."),
+     "Rich Presence connects through the local Discord desktop pipe. If the app says Connected but Discord shows nothing, open User Settings > Activity Privacy and turn on Display current activity as a status message. Your status must not be Invisible. The browser helper only adds website and cloud Fortnite detection."),
 )
 
 HELPER_STEPS = (

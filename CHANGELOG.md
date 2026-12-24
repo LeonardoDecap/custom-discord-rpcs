@@ -4,6 +4,28 @@ All notable changes to Custom Discord RPCs are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning.
 
+## [1.0.1] - 2026-12-24
+
+Fixes for the "Connected but no activity is visible" report on Discord and
+Sunbird.
+
+### Fixed
+- Discord IPC handshake timeout raised from 3 s to 40 s, pipe connect timeout
+  from 2 s to 5 s, and reply timeout from 2 s to 8 s. The new Discord desktop
+  client and Sunbird can take about 30 s to answer READY after two quick
+  connections; the old 3 s cap kept the app looping on timeouts.
+- The app now tries every existing `discord-ipc-0..9` pipe in order instead of
+  only the first one, and a busy single-instance pipe counts as present.
+- A trigger that disappears for a moment (for example one missing browser-tab
+  report) keeps the preset, the presence, and the timer for 4 s before it
+  clears.
+- The window shows "Waiting for Discord" or "Reconnecting" while a slow
+  handshake runs, and Quit cancels a waiting handshake instead of freezing.
+- The Overview card and the How-to dialog explain that Discord hides Rich
+  Presence when Activity Privacy "Display current activity as a status
+  message" is off or the account status is Invisible. README troubleshooting
+  covers the same setting and the multi-account pipe order.
+
 ## [1.0.0] - 2026-12-24
 
 First public release. Everything from the 0.1.0 private beta is kept, with the

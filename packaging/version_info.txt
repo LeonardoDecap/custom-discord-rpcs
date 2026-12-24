@@ -3,8 +3,8 @@
 # Windows version resource used by PyInstaller. Keep in sync with files/paths.py VERSION.
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 0, 0, 0),
-    prodvers=(1, 0, 0, 0),
+    filevers=(1, 0, 1, 0),
+    prodvers=(1, 0, 1, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -19,12 +19,12 @@ VSVersionInfo(
           '040904B0',
           [StringStruct('CompanyName', 'Custom Discord RPCs contributors'),
            StringStruct('FileDescription', 'Custom Discord RPCs - local Discord Rich Presence'),
-           StringStruct('FileVersion', '1.0.0'),
+           StringStruct('FileVersion', '1.0.1'),
            StringStruct('InternalName', 'Custom Discord RPCs'),
            StringStruct('LegalCopyright', 'MIT License'),
            StringStruct('OriginalFilename', 'Custom Discord RPCs.exe'),
            StringStruct('ProductName', 'Custom Discord RPCs'),
-           StringStruct('ProductVersion', '1.0.0')])
+           StringStruct('ProductVersion', '1.0.1')])
       ]
     ),
     VarFileInfo([VarStruct('Translation', [1033, 1200])])

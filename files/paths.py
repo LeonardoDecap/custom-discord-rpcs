@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 APP_NAME = "Custom Discord RPCs"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 DEFAULT_PORT = 18766
 BRIDGE_TIMEOUT_SECONDS = 75.0
 

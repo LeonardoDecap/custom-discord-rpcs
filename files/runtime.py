@@ -248,9 +248,44 @@ class RuntimeService:
     def snapshot(self) -> dict:
         with self._status_lock:
             data = dict(self._status)
+        if not self.stop_event.is_set():
+            self._merge_in_progress(data)
         if self.bridge_error:
             data["bridge_error"] = self.bridge_error
         return data
+
+    def _merge_in_progress(self, data: dict) -> None:
+        """Overlay the state the worker has reached, even while a tick is blocked.
+
+        A slow Discord handshake (up to 40 s) blocks the worker inside
+        runtime.tick(). The engine result and the connection state are known
+        before the handshake starts, so show them without waiting for the tick.
+        """
+        runtime = self.runtime
+        result = runtime.last_result
+        if result is None:
+            return
+        preset_name = "None"
+        if result.preset is not None:
+            preset_name = str(result.preset.get("name", "None"))
+        reason = result.reason
+        if self._process_error and not reason.startswith("Paused"):
+            reason = (
+                f"Process enumeration failed ({self._process_error}). "
+                + (reason if reason else "")
+            ).strip()
+        data.update(
+            discord=runtime.discord,
+            preset=preset_name,
+            matched_source=result.matched_source,
+            reason=reason,
+            paused=bool(result.paused),
+            publication_error=runtime.publication_error,
+            retry_delay=runtime.retry_delay,
+            timer_start=result.start,
+            live=True,
+            beta_ready=True,
+        )
 
     def set_presets(self, presets: list[dict]) -> None:
         with self._presets_lock:
@@ -345,6 +380,11 @@ class RuntimeService:
         self.stop_event.set()
         thread = self._thread
         if thread is not None:
+            # Stop a Discord handshake that is waiting for READY, so quit is fast.
+            try:
+                self.runtime.cancel_connect()
+            except Exception:
+                pass
             thread.join(timeout=10)
             self._thread = None
         try:

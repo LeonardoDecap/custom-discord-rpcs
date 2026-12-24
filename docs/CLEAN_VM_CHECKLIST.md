@@ -3,7 +3,7 @@
 Use a fresh Windows 10 or 11 x64 virtual machine with **no Python** and no dev
 tools. Take a snapshot first so the test can be repeated.
 
-Copy `Custom-Discord-RPCs-Setup-1.0.0.exe` to the VM. Optional: record its
+Copy `Custom-Discord-RPCs-Setup-1.0.1.exe` to the VM. Optional: record its
 SHA-256 and compare it with the release notes.
 
 ## Install
@@ -11,12 +11,12 @@ SHA-256 and compare it with the release notes.
 | # | Step | Expected | Result |
 |---|---|---|---|
 | 1 | Double-click the setup exe | Wizard opens. An unsigned build shows SmartScreen: **More info > Run anyway**. | |
-| 2 | Welcome page | Shows Custom Discord RPCs 1.0.0 and the publisher name. | |
+| 2 | Welcome page | Shows Custom Discord RPCs 1.0.1 and the publisher name. | |
 | 3 | Tasks page | "Start with Windows" is **off** by default. "Desktop shortcut" is off by default. | |
 | 4 | Install | No administrator prompt (per-user install to `%LOCALAPPDATA%\Programs\Custom Discord RPCs`). | |
 | 5 | Finish page | "Launch Custom Discord RPCs" is checked. | |
 | 6 | Start Menu | `Custom Discord RPCs` shortcut exists (and an uninstall shortcut). | |
-| 7 | Apps & features | `Custom Discord RPCs 1.0.0` is listed with the app icon. | |
+| 7 | Apps & features | `Custom Discord RPCs 1.0.1` is listed with the app icon. | |
 | 8 | Program folder | `Custom Discord RPCs.exe` and `_internal\` exist. The extension is in `_internal\extension`. | |
 
 ## First run
@@ -26,7 +26,7 @@ SHA-256 and compare it with the release notes.
 | 9 | App launches after install | Window opens centered at 1500x860 (shrunk to fit smaller screens), Overview page renders, tray icon appears. | |
 | 10 | No console window | Only the app window appears. | |
 | 11 | Data folder | `%LOCALAPPDATA%\Custom Discord RPCs` has `pairing.key`, `presets.json`, and `logs\app.log`. | |
-| 12 | Log contents | `app.log` has "Starting Custom Discord RPCs 1.0.0", the data folder line, and the display scaling mode. No pairing key value. | |
+| 12 | Log contents | `app.log` has "Starting Custom Discord RPCs 1.0.1", the data folder line, and the display scaling mode. No pairing key value. | |
 | 13 | Desktop scaling | Try 100%, 125%, and 150% in Windows display settings: text stays readable and controls do not overlap. | |
 | 14 | Multi-monitor | Move the window to a second monitor, close and reopen: the window opens on screen. Disconnect the second monitor and reopen: the window is fully on the remaining monitor. | |
 
@@ -36,7 +36,7 @@ SHA-256 and compare it with the release notes.
 |---|---|---|---|
 | 15 | `"Custom Discord RPCs.exe" --diag` from the install folder | Five `[PASS]` lines, exit code 0, `diag-report.txt` written to the data folder. | |
 | 16 | Trigger a preset (for example run `Minecraft.exe` with the test preset enabled) | Footer shows connected and sharing; Discord profile shows the activity. | |
-| 17 | Close Discord, then reopen it | Footer goes to `Reconnecting`, then back to connected within about 3 s. Same timer. | |
+| 17 | Close Discord, then reopen it | Footer goes to `Reconnecting`, then back to connected within a few seconds (up to about 40 s for the new Discord desktop client, which delays READY after quick reconnects). Same timer. | |
 | 18 | Pause / Resume / Quit | Activity clears on Pause and Quit; returns on Resume; tray icon is gone after Quit. | |
 | 19 | Tray while hidden + Discord restart | Presence reconnects while the window is hidden; the tray icon restores the window. | |
 

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Custom Discord RPCs Browser Helper",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Optional local browser detection for Custom Discord RPCs. Sends open tab URLs and titles only to 127.0.0.1.",
   "permissions": [
     "alarms",

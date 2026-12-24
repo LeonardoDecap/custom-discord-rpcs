@@ -1,4 +1,4 @@
-# Custom Discord RPCs 1.0.0
+# Custom Discord RPCs 1.0.1
 
 Local Discord Rich Presence for Windows. Pick a game or a website, and the app
 shows your activity on Discord through the Discord desktop app. No bot token,
@@ -18,7 +18,7 @@ no OAuth secret, and no Discord login are needed or accepted.
 ## Install (end users)
 
 1. Download
-   [`Custom-Discord-RPCs-Setup-1.0.0.exe`](https://github.com/LeonardoDecap/custom-discord-rpcs/releases/latest).
+   [`Custom-Discord-RPCs-Setup-1.0.1.exe`](https://github.com/LeonardoDecap/custom-discord-rpcs/releases/latest).
 2. Run it. The installer is per-user (no administrator prompt) and includes
    everything the app needs. **Python is not required.**
 3. Choose the optional tasks: desktop shortcut, and "Start with Windows".
@@ -159,11 +159,21 @@ home pages, and catalog pages do not activate Fortnite.
   IPC traffic. If Discord closes or restarts, the dead pipe is noticed on the
   next tick instead of after the 30 s activity refresh.
 - Failed connects retry with a small backoff: 0.5 s, 1 s, 2 s, then 3 s. The
-  worker thread does the handshake, so the window stays responsive. The
-  connection and response timeouts are 2 s; the handshake is capped at 3 s.
-- Status shows `Waiting for Discord` for a first connect and `Reconnecting`
-  after a lost connection. Temporary failures are not shown as final errors.
-- The active preset and its timer are kept while the trigger stays valid.
+  worker thread does the handshake, so the window stays responsive. The pipe
+  connect timeout is 5 s, the reply timeout is 8 s, and the handshake may wait
+  up to 40 s: the new Discord desktop client (and Sunbird) can take about 30 s
+  to answer after quick reconnects or a restart.
+- Every Discord IPC pipe that exists (`discord-ipc-0` to `discord-ipc-9`) is
+  tried in order until a handshake succeeds. The new Discord client keeps one
+  listener instance per pipe, so the app checks pipe names without opening
+  them.
+- Status shows `Waiting for Discord` (or `Connecting`) for a first connect and
+  `Reconnecting` after a lost connection. Temporary failures are not shown as
+  final errors.
+- The active preset and its timer are kept while the trigger stays valid. A
+  match that disappears for a moment (for example one browser-helper report
+  while a page reloads) stays active for 4 s before the presence clears and the
+  timer resets.
 - After sleep or a clock jump, the app re-creates the browser bridge and
   retries Discord immediately.
 - If Discord is open but the IPC pipe cannot be found, run `--diag` (below).
@@ -229,6 +239,13 @@ Common fixes:
 
 - `discord-pipe` fails: open the Discord desktop app and sign in.
 - `discord-ipc` fails: restart Discord, then run `--diag` again.
+- Discord shows `Connected` but nothing appears on your profile: in Discord open
+  **User Settings > Activity Privacy** and turn on **Display current activity
+  as a status message**. Your status must not be **Invisible**. Discord accepts
+  the activity first and hides it afterwards when either setting is off; the
+  app cannot see or change that setting. If several Discord accounts are signed
+  in, the app uses the first Discord pipe that answers; the activity shows on
+  that account only.
 - `bridge` fails: another program uses port 18766. Close it or set
   `CUSTOM_RPC_PORT` for both the app and the extension.
 - Pairing fails: open **Browser Helper**, copy the key again, and paste it into
@@ -245,20 +262,24 @@ Command-line options: `--data-dir PATH` (use another data folder), `--port N`
 
 Automated (run on the build machine on 2026-12-24; see `RELEASE.md`):
 
-- The full unittest suite passes: the original 94 tests plus regression tests
-  for logging, redaction, exception hooks (including a real Tk callback),
-  every corrupt-config mode, schema migration from 0.1.0 data, windowing
-  clamps, startup registry errors, frozen paths, resume recovery, the
-  `--diag` steps, the IPC pipe lookup, and a real window probe that drives
-  Overview, Presets, Settings, dialogs, keyboard focus, and the minimum size.
-  The suite uses a fake Discord client.
+- The full unittest suite passes: 166 tests, covering logging, redaction,
+  exception hooks (including a real Tk callback), every corrupt-config mode,
+  schema migration from 0.1.0 data, windowing clamps, startup registry errors,
+  frozen paths, resume recovery, the `--diag` steps, the IPC pipe lookup and
+  multi-pipe fallback, cancelled handshakes, the 4 s dropout hold, the
+  connecting state during a slow handshake, and a real window probe that
+  drives Overview, Presets, Settings, dialogs, keyboard focus, and the minimum
+  size. The suite uses a fake Discord client.
 - The PyInstaller build (`dist\Custom Discord RPCs\Custom Discord RPCs.exe`)
-  ran `--diag` with 5 of 5 checks passing, including a real Discord desktop
-  IPC handshake (presence was not left set: the handshake closes without
-  sending activity).
-- The built exe started, connected to Discord, wrote `logs\app.log`, and quit
-  cleanly.
-- The Inno Setup script compiled to `dist\Custom-Discord-RPCs-Setup-1.0.0.exe`.
+  ran `--diag` with 5 of 5 checks passing against a running Sunbird (new
+  Discord desktop client) that exposes `discord-ipc-0` and `discord-ipc-1`.
+- A live run of the real worker against Sunbird connected to `discord-ipc-0`
+  in 0.6 s; Sunbird acknowledged `SET_ACTIVITY` for application
+  `1578202618239393863` (name, details, state, timestamps). The presence
+  cleared about 4 s after the trigger went away.
+- The built exe started and quit cleanly with `--smoke-quit-ms` and wrote
+  `logs\app.log`.
+- The Inno Setup script compiled to `dist\Custom-Discord-RPCs-Setup-1.0.1.exe`.
 
 Not verified here - manual steps still required (follow `scripts/VERIFY_LIVE.md`):
 

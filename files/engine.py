@@ -12,6 +12,10 @@ from detection import (
 
 FORTNITE_GROUP = "fortnite"
 ROBLOX_GROUP = "roblox"
+# One browser-helper report can miss a tab for a moment (the page title or URL
+# changes while the game loads). Keep the last match for a few seconds so the
+# presence, its connection, and its timer do not flicker or reset.
+HOLD_SECONDS = 4.0
 
 
 @dataclass
@@ -34,13 +38,18 @@ class Engine:
     - Roblox uses one timer while it runs. Lyre off clears presence but keeps
       the timer; closing Roblox resets it. Fortnite tabs take priority.
     - Each custom preset has its own timer when it is the selected preset.
+    - A match that disappears for a moment stays selected for HOLD_SECONDS.
+      A longer loss clears the presence and resets the timer.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, hold_seconds: float = HOLD_SECONDS) -> None:
         self.group_starts: dict[str, int] = {}
+        self.hold_seconds = max(0.0, float(hold_seconds))
+        self._held: dict | None = None
 
     def reset(self) -> None:
         self.group_starts.clear()
+        self._held = None
 
     def _advance_timer(self, now: float, session_group: str | None) -> None:
         for group in list(self.group_starts):
@@ -125,6 +134,51 @@ class Engine:
                 "RobloxPlayerBeta.exe is running, but Lyre.exe is not running. "
                 "No custom Roblox presence is shown without Lyre."
             )
+
+        held_match = False
+        if paused:
+            self._held = None
+        elif chosen is None:
+            if session_group is None and not roblox_note and self._held is not None:
+                held = self._held
+                if now - held["at"] <= self.hold_seconds:
+                    # Use the current version of the preset, in case it was edited.
+                    kept = next(
+                        (
+                            p
+                            for p in enabled
+                            if p.get("id") == held["preset"].get("id")
+                            and p.get("kind") == held["preset"].get("kind")
+                        ),
+                        None,
+                    )
+                    if kept is not None:
+                        chosen = kept
+                        session_group = held["session_group"]
+                        matched_source = held["matched_source"]
+                        reason = held["reason"]
+                        game = (
+                            str(kept.get("name") or "Custom")
+                            if kept.get("kind") == "custom"
+                            else held["game"]
+                        )
+                        held_match = True
+                    else:
+                        self._held = None
+                else:
+                    self._held = None
+            else:
+                self._held = None
+        if chosen is not None and session_group is not None and not paused and not held_match:
+            # Only a real match refreshes the hold time; a held match must expire.
+            self._held = {
+                "preset": chosen,
+                "session_group": session_group,
+                "matched_source": matched_source,
+                "reason": reason,
+                "game": game,
+                "at": float(now),
+            }
 
         self._advance_timer(now, session_group)
 

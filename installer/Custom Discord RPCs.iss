@@ -1,16 +1,16 @@
 ; language: Inno Setup 6, file: "Custom Discord RPCs.iss", target: Windows 10/11 x64
-; Installer script for Custom Discord RPCs 1.0.0.
+; Installer script for Custom Discord RPCs 1.0.1.
 ;
 ; Build steps:
 ;   1. Build the PyInstaller folder first: dist\Custom Discord RPCs\Custom Discord RPCs.exe
 ;   2. Compile this script with Inno Setup 6 (ISCC.exe "installer\Custom Discord RPCs.iss")
-; Output: dist\Custom-Discord-RPCs-Setup-1.0.0.exe
+; Output: dist\Custom-Discord-RPCs-Setup-1.0.1.exe
 ;
 ; Per-user install by default (no administrator prompt). The uninstaller asks
 ; whether to keep user data in %LOCALAPPDATA%\Custom Discord RPCs.
 
 #define MyAppName "Custom Discord RPCs"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.0.1"
 #define MyAppPublisher "Custom Discord RPCs contributors"
 #define MyAppExeName "Custom Discord RPCs.exe"
 #define MyAppId "{{B0A03F9E-2D3C-4F7B-9A61-6C2A9F3E8D41}"
@@ -22,7 +22,7 @@ AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 AppCopyright=MIT License
-VersionInfoVersion=1.0.0.0
+VersionInfoVersion=1.0.1.0
 VersionInfoProductName={#MyAppName}
 VersionInfoDescription=Custom Discord RPCs Setup
 DefaultDirName={autopf}\{#MyAppName}

@@ -10,6 +10,11 @@ Reconnect behavior:
 - Failed connects retry quickly with a small backoff (0.5, 1, 2, then 3 s).
   Each retry is cheap when Discord is not running. The worker thread does the
   handshake, so the window stays responsive.
+- The handshake wait is long enough for Discord's rate-limited replies. The new
+  Discord desktop client and Sunbird can take about 30 s to answer READY after
+  two quick connections, so a short cap would keep reconnecting forever.
+- Every existing pipe (discord-ipc-0..9) is tried in order, not only the first
+  one. One pipe per signed-in account or per client can exist.
 - Status shows "Waiting for Discord" for a first connect and "Reconnecting"
   after a lost connection. Temporary failures are never shown as final errors.
 """
@@ -18,6 +23,7 @@ from __future__ import annotations
 import ctypes
 import json
 import os
+import threading
 import time
 
 import applog
@@ -26,10 +32,19 @@ from engine import Engine, Selection
 
 log = applog.get_logger("presence")
 IPC_PIPE_COUNT = 10
+ERROR_PIPE_BUSY = 231  # every instance is busy (some pipe servers report this)
 ERROR_SEM_TIMEOUT = 121  # pipe exists but every instance is busy
 
 
 def _pipe_exists(path: str) -> bool:
+    """Check a pipe name without taking its only free instance.
+
+    The new Discord desktop client keeps a single listening instance per pipe.
+    Opening the pipe to test it (``open()`` / ``os.path.exists()``) fails with
+    ERROR_PIPE_BUSY and hides the pipe. ``WaitNamedPipeW`` only looks for a
+    free instance; a busy pipe still counts as present because asyncio retries
+    ERROR_PIPE_BUSY while connecting.
+    """
     if os.name != "nt":
         return False
     try:
@@ -39,27 +54,38 @@ def _pipe_exists(path: str) -> bool:
         ctypes.set_last_error(0)
         opened = kernel.WaitNamedPipeW(path, 0)
         error = ctypes.get_last_error()
-        return bool(opened) or error == ERROR_SEM_TIMEOUT
+        return bool(opened) or error in (ERROR_SEM_TIMEOUT, ERROR_PIPE_BUSY)
     except Exception:
         return False
+
+
+def _pipe_path(index) -> str:
+    return rf"\\.\pipe\discord-ipc-{index}"
+
+
+def ipc_pipe_candidates() -> list[tuple[int, str]]:
+    """Return ``(index, path)`` for every Discord IPC pipe that exists, 0 first."""
+    candidates: list[tuple[int, str]] = []
+    for index in range(IPC_PIPE_COUNT):
+        path = _pipe_path(index)
+        if _pipe_exists(path):
+            candidates.append((index, path))
+    return candidates
 
 
 def find_ipc_pipe(pipe=None) -> str | None:
     r"""Return a usable Discord IPC pipe path (``\\.\pipe\discord-ipc-N``).
 
     pypresence 4.6.2 scans ``\\?\pipe`` and opens every entry it finds. On
-    Python 3.13 / Windows 11 that scan finds nothing (WinError 22), so the app
-    locates the pipe itself and hands the path to pypresence's handshake.
+    Python 3.13 / Windows 11 that scan finds nothing (WinError 22), and opening
+    a single-instance pipe can report it busy, so the app locates the pipe
+    itself and hands the path to pypresence's handshake.
     """
     if pipe is not None:
-        names = [f"discord-ipc-{pipe}"]
-    else:
-        names = [f"discord-ipc-{index}" for index in range(IPC_PIPE_COUNT)]
-    for name in names:
-        path = rf"\\.\pipe\{name}"
-        if _pipe_exists(path):
-            return path
-    return None
+        path = _pipe_path(pipe)
+        return path if _pipe_exists(path) else None
+    candidates = ipc_pipe_candidates()
+    return candidates[0][1] if candidates else None
 
 
 def _use_own_ipc_lookup() -> None:
@@ -67,6 +93,45 @@ def _use_own_ipc_lookup() -> None:
     import pypresence.baseclient as baseclient
 
     baseclient.get_ipc_path = find_ipc_pipe
+
+
+# Handshakes run on the worker thread. They are registered here so app quit can
+# cancel a wait for READY from the window thread instead of freezing the close.
+_handshakes_lock = threading.Lock()
+_handshakes: set[tuple] = set()
+_connect_cancelled = threading.Event()
+CANCELLED_MESSAGE = "Discord connection cancelled."
+
+
+def _reset_cancel() -> None:
+    with _handshakes_lock:
+        _connect_cancelled.clear()
+
+
+def _register_handshake(loop, task) -> bool:
+    with _handshakes_lock:
+        if _connect_cancelled.is_set():
+            return False
+        _handshakes.add((loop, task))
+        return True
+
+
+def _unregister_handshake(loop, task) -> None:
+    with _handshakes_lock:
+        _handshakes.discard((loop, task))
+
+
+def cancel_handshakes() -> None:
+    """Cancel handshakes that wait for READY, so app quit does not block."""
+    with _handshakes_lock:
+        _connect_cancelled.set()
+        active = list(_handshakes)
+    for loop, task in active:
+        try:
+            loop.call_soon_threadsafe(task.cancel)
+        except Exception:
+            pass
+
 
 CONNECTED = "Connected"
 WAITING = "Waiting for Discord"
@@ -78,19 +143,27 @@ DISCONNECTED = "Disconnected"
 class PypresenceClient:
     """Thin wrapper around pypresence.Presence using only a public app ID."""
 
-    CONNECTION_TIMEOUT = 2.0
-    RESPONSE_TIMEOUT = 2.0
-    HANDSHAKE_TIMEOUT = 3.0
+    CONNECTION_TIMEOUT = 5.0
+    # Discord normally answers SET_ACTIVITY in a few milliseconds. A slow reply
+    # must not drop a working connection and start another handshake.
+    RESPONSE_TIMEOUT = 8.0
+    # Discord's new desktop client (and Sunbird) delays the READY reply by about
+    # 30 s after two quick connections. Waiting through it is what makes a
+    # reconnect succeed instead of looping on timeouts.
+    HANDSHAKE_TIMEOUT = 40.0
 
     def __init__(self, application_id: str):
         self.client_id = str(application_id)
+        self.pipe = None
         self._rpc = None
         self._loop = None
         self._shown = False
         self._asyncio = None
+        _reset_cancel()
         try:
             import asyncio
             from pypresence import Presence
+            from pypresence.exceptions import DiscordNotFound
             from pypresence.types import ActivityType, StatusDisplayType
 
             _use_own_ipc_lookup()
@@ -99,19 +172,62 @@ class PypresenceClient:
             self._status_display_type = StatusDisplayType
             loop = asyncio.ProactorEventLoop()
             self._loop = loop
-            rpc = Presence(
-                self.client_id,
-                loop=loop,
-                connection_timeout=self.CONNECTION_TIMEOUT,
-                response_timeout=self.RESPONSE_TIMEOUT,
-            )
-            self._rpc = rpc
-            loop.run_until_complete(
-                asyncio.wait_for(rpc.handshake(), self.HANDSHAKE_TIMEOUT)
-            )
+            candidates = ipc_pipe_candidates()
+            if not candidates:
+                raise DiscordNotFound()
+            last_error: Exception | None = None
+            for index, _path in candidates:
+                rpc = Presence(
+                    self.client_id,
+                    loop=loop,
+                    pipe=str(index),
+                    connection_timeout=self.CONNECTION_TIMEOUT,
+                    response_timeout=self.RESPONSE_TIMEOUT,
+                )
+                task = None
+                error: Exception | None = None
+                try:
+                    task = loop.create_task(rpc.handshake())
+                    if not _register_handshake(loop, task):
+                        raise ConnectionAbortedError(CANCELLED_MESSAGE)
+                    loop.run_until_complete(
+                        asyncio.wait_for(task, self.HANDSHAKE_TIMEOUT)
+                    )
+                except asyncio.CancelledError:
+                    error = ConnectionAbortedError(CANCELLED_MESSAGE)
+                except Exception as exc:
+                    error = exc
+                finally:
+                    if task is not None:
+                        _unregister_handshake(loop, task)
+                        if not task.done():
+                            task.cancel()
+                if error is not None:
+                    # A stale or unresponsive pipe must not hide a working one.
+                    last_error = error
+                    self._abandon(rpc)
+                    if isinstance(error, ConnectionAbortedError) or _connect_cancelled.is_set():
+                        break
+                    continue
+                self._rpc = rpc
+                self.pipe = index
+                break
+            if self._rpc is None:
+                raise last_error or RuntimeError("Discord IPC handshake failed.")
         except Exception:
             self.close(clear=False)
             raise
+
+    def _abandon(self, rpc) -> None:
+        """Drop a pipe whose handshake failed and keep the loop for the next one."""
+        try:
+            writer = getattr(rpc, "sock_writer", None)
+            if writer is not None and not writer.is_closing():
+                writer.close()
+            if self._loop is not None and not self._loop.is_closed() and self._asyncio is not None:
+                self._loop.run_until_complete(self._asyncio.sleep(0))
+        except Exception:
+            pass
 
     def update(self, fields: dict) -> dict:
         if self._rpc is None:
@@ -237,6 +353,12 @@ class PresenceRuntime:
         # When False, a failed or lost connection is not retried automatically;
         # retry_now() (the tray/window "Retry" or re-enabling the setting) is needed.
         self.auto_reconnect = True
+        self._closing = False
+
+    def cancel_connect(self) -> None:
+        """Stop a handshake in progress and keep it stopped (used on quit)."""
+        self._closing = True
+        cancel_handshakes()
 
     def _reset_retry(self) -> None:
         self.retry_at = 0.0
@@ -354,12 +476,19 @@ class PresenceRuntime:
             or now < self.last_update
             or now - self.last_update >= self.UPDATE_INTERVAL
         )
-        if now >= self.retry_at and due:
+        if now >= self.retry_at and due and not self._closing:
             started = time.monotonic()
             was_connected = self.discord == CONNECTED
             try:
                 if self.client is None:
+                    # The handshake can wait up to HANDSHAKE_TIMEOUT, so show a
+                    # connecting state while it runs.
+                    self.discord = RECONNECTING if self.had_connection else WAITING
                     self.client = self.client_factory(application_id)
+                    if self._closing:
+                        self._disconnect(clear=False)
+                        self.discord = DISCONNECTED
+                        return result
                     log.info("Discord IPC handshake succeeded (application %s)", application_id)
                 acknowledged = self.client.update(fields)
                 self.last_update = now
@@ -375,6 +504,12 @@ class PresenceRuntime:
                 if not was_connected:
                     log.info("Discord presence connected (preset %s)", self.published_preset)
             except Exception as exc:
+                if self._closing:
+                    self._disconnect(clear=False)
+                    self.discord = DISCONNECTED
+                    self._clear_published()
+                    self.last_update = 0.0
+                    return result
                 elapsed = max(0.0, time.monotonic() - started)
                 previous_error = self.last_error_name
                 self.last_error_name = type(exc).__name__
@@ -395,6 +530,7 @@ class PresenceRuntime:
         return result
 
     def shutdown(self) -> None:
+        self._closing = True
         if self.client is not None:
             log.info("Discord presence shutting down")
         self._disconnect(clear=True)

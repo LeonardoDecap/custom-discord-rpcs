@@ -389,7 +389,12 @@ def _overview_connection(app) -> tuple[str, str, str]:
         return "Sharing paused", "Presence is cleared. Timers and detection keep running.", "muted"
     if discord == "Connected":
         if active:
-            return "Discord connected", "Rich Presence is being shared with Discord.", "success"
+            return (
+                "Discord connected",
+                "Rich Presence is being shared with Discord. If it does not appear there, check Activity Privacy "
+                "in Discord settings and avoid Invisible status.",
+                "success",
+            )
         return "Discord connected", "Discord is ready and waiting for a matching preset.", "success"
     if discord == "Reconnecting":
         return "Reconnecting to Discord", "Discord closed or restarted. Your preset and timer are kept while the app reconnects on its own.", "amber"

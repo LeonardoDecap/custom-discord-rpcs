@@ -81,6 +81,12 @@ def main() -> int:
     import pypresence.baseclient as baseclient
 
     baseclient.get_ipc_path = lambda pipe=None: PIPE
+    import presence
+
+    # PypresenceClient restores the app's own lookup on every connect, so patch
+    # the app's helpers, not only baseclient.get_ipc_path.
+    presence.find_ipc_pipe = lambda pipe=None: PIPE
+    presence.ipc_pipe_candidates = lambda: [(0, PIPE)]
     from presence import PypresenceClient
 
     client = PypresenceClient("123456789012345678")

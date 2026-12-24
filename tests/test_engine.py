@@ -1,7 +1,7 @@
 import unittest
 
 import support
-from engine import Engine
+from engine import HOLD_SECONDS, Engine
 from support import custom_preset, tab
 
 
@@ -45,6 +45,28 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(gfn.preset["name"], "Fortnite")
         self.assertEqual(gfn.start, 1000)
         self.assertIn("GeForce NOW", gfn.matched_source)
+
+    def test_short_dropout_keeps_fortnite_presence_and_timer(self):
+        first = self.engine.step(1000.0, self.presets, set(), [FORTNITE_XBOX], True)
+        self.assertEqual(first.start, 1000)
+        # One browser-helper report without the tab must not clear the presence.
+        gap = self.engine.step(1001.5, self.presets, set(), [], True)
+        self.assertEqual(gap.preset["name"], "Fortnite")
+        self.assertEqual(gap.start, 1000)
+        back = self.engine.step(1002.5, self.presets, set(), [FORTNITE_XBOX], True)
+        self.assertEqual(back.start, 1000)
+        # Continuous empty reports still clear once the hold time is over.
+        held = self.engine.step(1002.5 + HOLD_SECONDS - 0.5, self.presets, set(), [], True)
+        self.assertEqual(held.preset["name"], "Fortnite")
+        gone = self.engine.step(1002.5 + HOLD_SECONDS + 0.1, self.presets, set(), [], True)
+        self.assertIsNone(gone.preset)
+        self.assertNotIn("fortnite", gone.group_starts)
+
+    def test_roblox_without_lyre_clears_without_holding(self):
+        self.engine.step(2000.0, self.presets, {"robloxplayerbeta.exe", "lyre.exe"}, [], True)
+        no_lyre = self.engine.step(2001.0, self.presets, {"robloxplayerbeta.exe"}, [], True)
+        self.assertIsNone(no_lyre.preset)
+        self.assertEqual(no_lyre.group_starts.get("roblox"), 2000)
 
     def test_fortnite_clears_and_resets_timer_when_tab_closes(self):
         first = self.engine.step(1000.0, self.presets, set(), [FORTNITE_XBOX], True)

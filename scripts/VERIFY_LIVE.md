@@ -17,7 +17,7 @@ Result tracking:
 
 ## 0. Prepare
 
-1. Install the build: run `Custom-Discord-RPCs-Setup-1.0.0.exe` (or, for a dev
+1. Install the build: run `Custom-Discord-RPCs-Setup-1.0.1.exe` (or, for a dev
    checkout, run `Setup.bat` once, then `Run.vbs`).
 2. Confirm the app opens to **Overview** and the status bar shows Discord state.
 3. Open **Settings > Advanced** and confirm the **Open logs folder** button
@@ -46,7 +46,9 @@ version has no IPC pipe.
    Expected: within about a second the footer shows `Reconnecting`; the
    selected preset and timer are kept.
 6. Start Discord desktop again and wait for it to sign in.
-   Expected: presence returns within about 3 s with the same elapsed timer.
+   Expected: presence returns within a few seconds (the new Discord desktop
+   client can take about 30 s to answer after quick reconnects) with the same
+   elapsed timer.
 7. Click **Pause**. Expected: activity disappears from Discord; the footer shows
    paused. Click **Resume**. Expected: activity returns with the same timer.
 8. Click **Quit**. Expected: activity disappears from Discord, the tray icon is

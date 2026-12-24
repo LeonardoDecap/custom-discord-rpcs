@@ -1,7 +1,9 @@
+import asyncio
 import http.client
 import json
 import sys
 import tempfile
+import threading
 import time
 import types
 import unittest
@@ -217,6 +219,81 @@ class IpcLookupTests(unittest.TestCase):
         self.assertIs(baseclient.get_ipc_path, presence.find_ipc_pipe)
         presence._use_own_ipc_lookup()  # idempotent
         self.assertIs(baseclient.get_ipc_path, presence.find_ipc_pipe)
+
+    def test_ipc_pipe_candidates_keep_index_order(self):
+        wanted = ("discord-ipc-0", "discord-ipc-2")
+        with mock.patch.object(presence, "_pipe_exists", side_effect=lambda path: path.endswith(wanted)):
+            self.assertEqual(
+                presence.ipc_pipe_candidates(),
+                [(0, r"\\.\pipe\discord-ipc-0"), (2, r"\\.\pipe\discord-ipc-2")],
+            )
+            self.assertEqual(presence.find_ipc_pipe(), r"\\.\pipe\discord-ipc-0")
+
+    def test_client_tries_every_pipe_when_the_first_handshake_fails(self):
+        tried = []
+
+        class FakeRpc:
+            def __init__(self, client_id, **kwargs):
+                self.client_id = client_id
+                self.pipe = kwargs.get("pipe")
+                self.loop = kwargs.get("loop")
+                self.sock_writer = None
+
+            async def handshake(self):
+                tried.append(self.pipe)
+                if self.pipe == "0":
+                    raise TimeoutError("simulated slow pipe")
+                return None
+
+            def send_data(self, *args):
+                return None
+
+        with mock.patch.object(
+            presence, "ipc_pipe_candidates", return_value=[(0, "pipe-0"), (2, "pipe-2")]
+        ), mock.patch("pypresence.Presence", FakeRpc):
+            client = presence.PypresenceClient("1578202618239393863")
+            try:
+                self.assertEqual(tried, ["0", "2"])
+                self.assertEqual(client.pipe, 2)
+                self.assertEqual(client.client_id, "1578202618239393863")
+            finally:
+                client.close(clear=False)
+
+    def test_client_reports_discord_not_found_when_no_pipe_exists(self):
+        with mock.patch.object(presence, "ipc_pipe_candidates", return_value=[]):
+            with self.assertRaises(Exception) as ctx:
+                presence.PypresenceClient("1578202618239393863")
+        self.assertEqual(type(ctx.exception).__name__, "DiscordNotFound")
+        self.assertGreaterEqual(presence.PypresenceClient.HANDSHAKE_TIMEOUT, 31.0)
+
+    def test_cancel_handshake_returns_at_once_and_skips_other_pipes(self):
+        started = threading.Event()
+
+        class SlowRpc:
+            def __init__(self, client_id, **kwargs):
+                self.loop = kwargs.get("loop")
+                self.sock_writer = None
+
+            async def handshake(self):
+                started.set()
+                await asyncio.sleep(30)
+
+        def cancel_soon():
+            started.wait(5.0)
+            presence.cancel_handshakes()
+
+        with mock.patch.object(
+            presence, "ipc_pipe_candidates", return_value=[(0, "pipe-0"), (1, "pipe-1")]
+        ), mock.patch("pypresence.Presence", SlowRpc):
+            canceller = threading.Thread(target=cancel_soon, daemon=True)
+            canceller.start()
+            began = time.monotonic()
+            with self.assertRaises(ConnectionAbortedError):
+                presence.PypresenceClient("1578202618239393863")
+            elapsed = time.monotonic() - began
+            canceller.join(timeout=2.0)
+        self.assertTrue(started.is_set())
+        self.assertLess(elapsed, 5.0)
 
 
 class ResumeTests(unittest.TestCase):

@@ -1,6 +1,6 @@
 """Build a clean local test ZIP from an explicit file list.
 
-Output: dist/Custom-Discord-RPCs-v1.0.0-test.zip (never uploaded or published).
+Output: dist/Custom-Discord-RPCs-v1.0.1-test.zip (never uploaded or published).
 Run: .venv\\Scripts\\python.exe files\\scripts\\build_test_zip.py
 """
 from __future__ import annotations
@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DIST = ROOT / "dist"
-ZIP_PATH = DIST / "Custom-Discord-RPCs-v1.0.0-test.zip"
+ZIP_PATH = DIST / "Custom-Discord-RPCs-v1.0.1-test.zip"
 PREFIX = "Custom-Discord-RPCs"
 
 INCLUDE = [

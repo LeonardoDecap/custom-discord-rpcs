@@ -110,3 +110,77 @@ check in `tests/test_ui_smoke.py`.
   `tests/test_diag.py` -> `test_all_steps_pass_with_fake_discord_and_real_bridge`.
 - The frozen DPI call reported "system" when the manifest had already set
   PerMonitorV2. `enable_dpi_awareness()` now reports the manifest mode.
+
+# Bugs fixed in 1.0.1
+
+Report: the app showed `Connected · Sharing Fortnite` but the activity was not
+visible in Sunbird or in the normal Discord app.
+
+## 8. Reconnect loop against the new Discord client and Sunbird
+
+**Symptom:** the app log showed `TimeoutError`, `DiscordError`, and `PipeClosed`
+after reconnects, the timer reset, and the activity never stayed set.
+
+**Cause:** three separate limits. The handshake was capped at 3 s, but the new
+Discord desktop client and Sunbird can take about 30 s to answer READY after
+two quick connections. Only `discord-ipc-0` was tried. And `_pipe_exists()`
+treated `ERROR_PIPE_BUSY` (231) as "no pipe", which the single-instance
+Phoenix pipes can return.
+
+**Fix:** `files/presence.py`: `HANDSHAKE_TIMEOUT = 40`, `CONNECTION_TIMEOUT = 5`,
+`RESPONSE_TIMEOUT = 8`; `ipc_pipe_candidates()` lists every existing pipe and
+`PypresenceClient` tries each one until a handshake succeeds;
+`_pipe_exists()` accepts `ERROR_PIPE_BUSY` as present.
+
+**Test:** `tests/test_hardening.py` -> `test_ipc_pipe_candidates_keep_index_order`,
+`test_client_tries_every_pipe_when_the_first_handshake_fails`.
+**Live check:** Sunbird running: the real worker connected in 0.6 s and Sunbird
+(libdiscord) acknowledged `SET_ACTIVITY` for application `1578202618239393863`
+with name, details, state, and timestamps. A fake pipe with a 31 s delayed
+READY also connected and acknowledged the update.
+
+## 9. Presence and timer flickered on one missing tab report
+
+**Symptom:** one browser-helper report without the game tab cleared the
+presence, closed the connection, and reset the timer; the app reconnected a
+second later.
+
+**Fix:** `files/engine.py` keeps the last match for `HOLD_SECONDS = 4` while
+nothing else matches. A longer loss clears the presence and resets the timer,
+as before. Roblox without Lyre still clears at once.
+
+**Test:** `tests/test_engine.py` -> `test_short_dropout_keeps_fortnite_presence_and_timer`,
+`test_roblox_without_lyre_clears_without_holding`.
+
+## 10. Connecting state was invisible and Quit could freeze
+
+**Symptom:** while a slow handshake ran, the window showed the previous status
+(or "Starting" on the first connect). Closing the app waited for the
+handshake to finish on the window thread.
+
+**Fix:** `files/runtime.py` overlays the worker's current state (engine result
+and `PresenceRuntime.discord`) on `snapshot()`, so `Waiting for Discord` /
+`Reconnecting` shows during the handshake. `PypresenceClient` registers its
+handshake task; `PresenceRuntime.cancel_connect()` (called by
+`RuntimeService.shutdown()` before the join) cancels it, and a cancelled
+handshake raises `ConnectionAbortedError` without trying more pipes.
+
+**Test:** `tests/test_runtime.py` -> `test_snapshot_shows_connecting_state_during_slow_handshake`;
+`tests/test_hardening.py` -> `test_cancel_handshake_returns_at_once_and_skips_other_pipes`.
+
+## 11. No hint that Discord itself can hide the activity
+
+**Symptom:** the app said `Connected` while the profile showed nothing. The
+tested account had status `Invisible` and Activity Privacy "Display current
+activity as a status message" off. Discord acknowledges `SET_ACTIVITY` first
+and filters the activity afterwards.
+
+**Fix:** the Overview connection card (`files/ui_pages.py`) and the How-to
+dialog step (`files/ui_dialogs.py`) now say to check Activity Privacy and the
+account status; README troubleshooting has the full setting path. If several
+accounts are signed in, the first pipe that answers is used; the README says
+so.
+
+**Live check:** on the build machine, Sunbird exposed `discord-ipc-0` for one
+account and `discord-ipc-1` for the other; both accounts were set to
+`Invisible` when checked, so the activity stayed hidden on the Discord side.

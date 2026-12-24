@@ -1,6 +1,7 @@
 import http.client
 import json
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -126,9 +127,10 @@ class RuntimeServiceTests(unittest.TestCase):
         self.assertEqual(self.clients[0].updates[0]["details"], "Testing Minecraft")
         self.assertIn("start", self.clients[0].updates[0])
 
-        # Empty tabs clears presence and closes the client.
+        # Empty tabs clears presence and closes the client. A short dropout is
+        # held for a few seconds first, so wait longer than that hold.
         self.assertEqual(self.post_tabs([]), 200)
-        self.wait_for(lambda s: s["preset"] == "None" and s["discord"] == "Disconnected")
+        self.wait_for(lambda s: s["preset"] == "None" and s["discord"] == "Disconnected", timeout=8.0)
         self.assertEqual(self.clients[0].cleared, 1)
         self.assertEqual(self.clients[0].closed, 1)
 
@@ -157,6 +159,45 @@ class RuntimeServiceTests(unittest.TestCase):
             conn.getresponse()
         conn.close()
         self.assertGreaterEqual(client_count, 1)
+
+    def test_snapshot_shows_connecting_state_during_slow_handshake(self):
+        release = threading.Event()
+        entered = threading.Event()
+
+        def slow_factory(app_id):
+            entered.set()
+            release.wait(6.0)
+            raise ConnectionError("simulated slow handshake")
+
+        presets = [
+            custom_preset(
+                id="custom-slow",
+                name="Slow Preset",
+                source_type="desktop",
+                app_path="Minecraft.exe",
+                website_url="",
+                application_id="123456789012345678",
+            )
+        ]
+        service = RuntimeService(
+            self.data_dir,
+            self.key,
+            port=0,
+            process_provider=lambda: {"Minecraft.exe"},
+            client_factory=slow_factory,
+            presets=presets,
+        )
+        try:
+            service.start()
+            self.assertTrue(entered.wait(3.0))
+            snap = service.snapshot()
+            self.assertTrue(snap["live"])
+            self.assertEqual(snap["preset"], "Slow Preset")
+            self.assertEqual(snap["discord"], "Waiting for Discord")
+            self.assertIsNotNone(snap["timer_start"])
+        finally:
+            release.set()
+            service.shutdown()
 
     def test_desktop_process_detection_and_test_detection(self):
         self.service.start()
@@ -252,7 +293,8 @@ class RuntimeServiceTests(unittest.TestCase):
 
                 running.clear()
                 ended = wait_local(
-                    lambda s: s["preset"] == "None" and s["discord"] == "Disconnected"
+                    lambda s: s["preset"] == "None" and s["discord"] == "Disconnected",
+                    timeout=9.0,
                 )
                 self.assertIsNone(ended["timer_start"])
                 self.assertGreaterEqual(clients[0].cleared, 1)

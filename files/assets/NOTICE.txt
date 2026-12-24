@@ -1,0 +1,18 @@
+Artwork notice for Custom Discord RPCs.
+
+files/assets/icon*.png, files/assets/icon.ico, and files/extension/icon*.png:
+Orbit app icon. Original artwork made for this project.
+
+files/assets/artwork/: Fortnite, Lyre, and Roblox images supplied by the
+project owner, copied here unchanged. files/assets/artwork/ui/ holds 25 small
+UI tiles (tiny 16 px, mini 34 px, card 38 px, big 82 px, overview 100 px;
+variants fortnite, fortnite_lyre, roblox, roblox_lyre, lyre) generated from
+those copies by files/scripts/make_preset_art.py, plus tiles.json listing them.
+
+files/assets/placeholder_cover.png: original neutral placeholder artwork made
+for this project.
+
+Bundled Python wheels live in files/dependencies/. pypresence is MIT licensed
+and Pillow is MIT-CMU licensed; see THIRD_PARTY_NOTICES.md.
+
+Fortnite, Roblox, Lyre, and Discord belong to their respective owners.

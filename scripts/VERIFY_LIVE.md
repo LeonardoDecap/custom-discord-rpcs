@@ -1,0 +1,116 @@
+# Live verification checklist
+
+Automated tests use a fake Discord client and a simulated bridge. They cannot
+prove what happens against real Discord, a real browser, or a clean Windows
+install. Use this checklist on a real desktop and record the result of each
+step.
+
+Result tracking:
+
+| Area | Tester | Date | Pass / Fail | Notes |
+|---|---|---|---|---|
+| Real Discord desktop IPC | | | | |
+| Unpacked MV3 extension (Chrome) | | | | |
+| Unpacked MV3 extension (Edge) | | | | |
+| Unpacked MV3 extension (Brave) | | | | |
+| Clean Windows VM install | | | | |
+
+## 0. Prepare
+
+1. Install the build: run `Custom-Discord-RPCs-Setup-1.0.0.exe` (or, for a dev
+   checkout, run `Setup.bat` once, then `Run.vbs`).
+2. Confirm the app opens to **Overview** and the status bar shows Discord state.
+3. Open **Settings > Advanced** and confirm the **Open logs folder** button
+   opens `%LOCALAPPDATA%\Custom Discord RPCs\logs`.
+
+## 1. Real Discord desktop IPC
+
+Prerequisite: Discord **desktop** app installed and signed in. The browser
+version has no IPC pipe.
+
+1. Run `"Custom Discord RPCs.exe" --diag` (dev: `.venv\Scripts\python.exe files\app.py --diag`).
+   Expected: all five lines `[PASS]`, exit code 0, and
+   `%LOCALAPPDATA%\Custom Discord RPCs\diag-report.txt` written.
+   - If `discord-pipe` fails: Discord desktop is not running.
+   - If `discord-ipc` fails: restart Discord and run `--diag` again.
+2. With the app open and no matching game, confirm the footer says
+   `Discord not connected` (nothing is shown in Discord).
+3. Start a preset trigger. Easiest: enable the bundled **Minecraft (test
+   preset)** (`Either`, `Minecraft.exe`), or run `Minecraft.exe` / open
+   `https://minecraft.net/` with the browser helper paired.
+   Expected: footer shows `Discord connected - Sharing ...`, and your Discord
+   profile shows the activity with the correct artwork, details, state, and
+   elapsed timer.
+4. Confirm the timer keeps counting and does not reset on the 30 s refresh.
+5. Close Discord while the app stays open.
+   Expected: within about a second the footer shows `Reconnecting`; the
+   selected preset and timer are kept.
+6. Start Discord desktop again and wait for it to sign in.
+   Expected: presence returns within about 3 s with the same elapsed timer.
+7. Click **Pause**. Expected: activity disappears from Discord; the footer shows
+   paused. Click **Resume**. Expected: activity returns with the same timer.
+8. Click **Quit**. Expected: activity disappears from Discord, the tray icon is
+   gone, and `app.log` ends with `Application exited`.
+9. Hide the window to the tray (close button with "Close button minimizes to
+   tray" on), restart Discord, then restore the window from the tray.
+   Expected: presence reconnects while hidden; the tray icon and window still
+   respond.
+10. Open the log and confirm it has no pairing key, no tab URL, and no tab
+    title.
+
+Record: pass/fail and any `publication_error` value shown in the footer.
+
+## 2. Unpacked MV3 extension in Chrome / Edge / Brave
+
+Repeat for each browser you support.
+
+1. In the app: **Settings > Advanced > Browser Helper > Open Browser Helper**
+   (or the `?` rail button > browser helper section). Click **Copy key**.
+   Confirm the key is never shown on screen.
+2. Open the browser extension page:
+   - Chrome: `chrome://extensions`
+   - Edge: `edge://extensions`
+   - Brave: `brave://extensions`
+3. Enable **Developer mode**.
+4. Click **Load unpacked** and select the extension folder:
+   - Installed app: the folder opened by **Open extension folder** in the app
+     (`_internal\extension` inside the install folder).
+   - Dev checkout: `files\extension`.
+5. Pin **Custom Discord RPCs Browser Helper** to the toolbar. Open its popup,
+   paste the key, click **Save** (or press Enter).
+   Expected: badge `ON` and "Local app: Connected - Reporting N open http/https
+   tab(s)".
+6. In the same browser, open `https://minecraft.net/` with the test preset
+   enabled. Expected: the app matches the Website source and shows the preset.
+7. Close the tab. Expected: the website match clears within the bridge timeout
+   (75 s) or immediately on the next update.
+8. In the popup click **Clear**, then try a bad key (`0000`).
+   Expected: badge `!`, error text, and `app.log` shows a 403 rejection with
+   no key value.
+9. Check `app.log`: no key, no tab URL, no tab title anywhere.
+
+Record: browser version, pass/fail per step.
+
+## 3. Clean Windows VM install
+
+Follow `docs/CLEAN_VM_CHECKLIST.md` on a fresh Windows 10/11 x64 virtual
+machine with no Python installed. Record pass/fail and screenshots of any
+failure.
+
+## 4. Signing and SmartScreen
+
+1. On a downloaded copy (not a local build), confirm the expected SmartScreen
+   prompt for an unsigned build: "Windows protected your PC" > **More info** >
+   **Run anyway**.
+2. If a code-signing certificate is available, sign the exe and the installer,
+   then confirm `signtool verify /pa /v` succeeds and the UAC/SmartScreen
+   publisher shows the certificate subject.
+
+## Sign-off
+
+- [ ] All automated tests green on the release commit.
+- [ ] `--diag` all PASS on a real Discord desktop.
+- [ ] At least Chrome verified with the unpacked extension.
+- [ ] Clean VM install, uninstall with "keep data", and uninstall with
+      "delete data" verified.
+- [ ] `CHANGELOG.md`, `README.md` and the release notes match the build.

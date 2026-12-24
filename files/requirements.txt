@@ -1,0 +1,2 @@
+pypresence==4.6.2
+Pillow==13.0.0

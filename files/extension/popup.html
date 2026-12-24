@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Custom Discord RPCs Browser Helper</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font: 13px "Segoe UI", system-ui, sans-serif;
+    background: #14171d;
+    color: #e8eaed;
+    width: 310px;
+    margin: 0;
+    padding: 16px;
+  }
+  .header {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    margin: 0 auto;
+    gap: 8px;
+    padding-bottom: 12px;
+  }
+  .header img { display: block; }
+  .header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  p, small { margin: 0 0 10px; line-height: 1.45; color: #aab2c0; }
+  label { display: block; font-weight: 600; margin: 12px 0 5px; color: #dfe3ea; }
+  input {
+    width: 100%;
+    padding: 8px 9px;
+    border: 1px solid #303644;
+    border-radius: 6px;
+    background: #0e1116;
+    color: #e8eaed;
+    font: inherit;
+  }
+  input:focus { outline: 2px solid #6c5ce7; border-color: transparent; }
+  .row { display: flex; gap: 6px; margin-top: 10px; }
+  button {
+    flex: 1;
+    padding: 8px 6px;
+    border: 0;
+    border-radius: 6px;
+    background: #2a303c;
+    color: #e8eaed;
+    cursor: pointer;
+    font: inherit;
+  }
+  button:hover { background: #363e4d; }
+  button.primary { background: #6c5ce7; color: #fff; }
+  button.primary:hover { background: #7e70f2; }
+  button.small { flex: 0 0 auto; padding: 8px 10px; }
+  #status {
+    margin: 12px 0 10px;
+    padding: 9px 10px;
+    border-radius: 6px;
+    background: #1c2028;
+    white-space: pre-wrap;
+    line-height: 1.45;
+    color: #e8eaed;
+  }
+  .note { font-size: 11px; margin-top: 12px; margin-bottom: 0; }
+  a { color: #9a8fff; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <img src="icon32.png" width="26" height="26" alt="">
+    <h1>Custom Discord RPCs</h1>
+  </div>
+  <p><strong>Browser Helper</strong> is optional. It reports open http/https tab URLs and titles only to the local app on 127.0.0.1.</p>
+  <label for="key">Pairing key</label>
+  <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste key from the app">
+  <div class="row">
+    <button id="save" class="primary">Save &amp; connect</button>
+    <button id="refresh" class="small">Refresh</button>
+    <button id="clear" class="small">Clear</button>
+  </div>
+  <div id="status">Checking...</div>
+  <p class="note">No history is stored or uploaded. The key stays in this browser's local extension storage. Turn this extension off or remove the key to stop website detection.</p>
+  <script src="popup.js"></script>
+</body>
+</html>

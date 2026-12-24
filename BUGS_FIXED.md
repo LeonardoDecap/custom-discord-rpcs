@@ -1,0 +1,112 @@
+# Bugs fixed during the 1.0.0 hardening work
+
+Bugs found beyond the planned task list, with the fix and the regression test.
+
+## 1. Discord IPC was never found on Python 3.13 / Windows 11
+
+**Symptom:** Discord desktop was running and signed in, the `discord-ipc-0`
+pipe existed, but the app stayed on "Waiting for Discord" and `--diag` failed
+the handshake with `DiscordNotFound: Could not find Discord installed and
+running on this machine`.
+
+**Cause:** pypresence 4.6.2 looks for pipes by scanning `\\?\pipe` and calling
+`open()` on each entry. On this Python/Windows combination the scan finds the
+entries but `os.path.exists()` returns false and `open("\\?\pipe\discord-ipc-0")`
+raises `WinError 22`. `get_ipc_path()` therefore returns `None`.
+
+**Fix:** `files/presence.py` adds `find_ipc_pipe()`, which probes
+`\\.\pipe\discord-ipc-0..9` with `WaitNamedPipeW`, and points pypresence's
+handshake at it (`_use_own_ipc_lookup()`, pinned `pypresence==4.6.2`).
+`files/diag.py` uses the same lookup.
+
+**Test:** `tests/test_hardening.py` -> `IpcLookupTests`.
+**Live check:** `--diag` on the build machine: `[PASS] discord-ipc handshake
+succeeded` with real Discord desktop running.
+
+## 2. Bearer tokens leaked past the redaction filter
+
+**Symptom:** a logged `Authorization: Bearer <token>` line became
+`Authorization: [redacted] <token>`; the token itself stayed in the log.
+
+**Cause:** the header regex stopped at the first space.
+
+**Fix:** the header regex now consumes an optional `Bearer` / `Basic` / `Token`
+scheme and the value after it.
+
+**Test:** `tests/test_applog.py` ->
+`test_tab_titles_urls_headers_and_hex_secrets_are_redacted`.
+
+## 3. Startup and worker failures were not wired into logging or recovery
+
+**Symptom:** `main()` used the plain `load_*` functions and never called
+`configure_logging` or the exception hooks. A damaged config ended in a message
+box and exit 1 with no log entry. Under `pythonw.exe` an unhandled error in a
+thread or Tk callback disappeared. The recovery dialog and `applog` module were
+present but unused.
+
+**Fix:** `main()` now configures logging first, installs `sys.excepthook` and
+`threading.excepthook`, loads every config through `load_or_recover_*`, passes
+pending recovery events to the window, and redirects later main-thread and
+worker-thread crashes to the window's error dialog.
+
+**Test:** `tests/test_applog.py` (`ExceptionHookTests`, including a real Tk
+callback), `tests/test_recovery.py`, and
+`tests/test_ui_smoke.py` -> `test_corrupt_config_self_heals_on_real_start`.
+
+## 4. Window and dialogs only knew about the primary monitor
+
+**Symptom:** placement used `winfo_screenwidth()/winfo_screenheight()` and
+clamped to `0..screen`. On a multi-monitor setup with negative coordinates or
+a monitor above the primary, a window or dialog could be placed fully
+off-screen. There was no DPI manifest for the bundled exe.
+
+**Fix:** `files/windowing.py` adds `list_monitors()` (real work areas through
+`EnumDisplayMonitors`) and pure `clamp_rect()` / `centered_rect()` helpers.
+The main window and dialogs use them. `files/assets/app.manifest` declares
+PerMonitorV2 DPI awareness and is embedded in the exe.
+
+**Test:** `tests/test_hardening.py` -> `WindowingTests`.
+
+## 5. Sign-in entry pointed at Run.vbs in a packaged build
+
+**Symptom:** the "Launch on Windows sign-in" feature and the installer's
+startup task would register `wscript.exe "...\Run.vbs"`, which does not exist
+next to a PyInstaller exe.
+
+**Fix:** `files/startup.py` registers `"<exe>" --startup` when `sys.frozen` is
+set and keeps `Run.vbs` for the dev tree. `files/paths.py` gains frozen-aware
+`files_dir()`, `bundle_root()`, `app_root()`.
+
+**Test:** `tests/test_hardening.py` -> `StartupRegistryTests`,
+`FrozenPathTests`.
+
+## 6. Startup registry errors were raw OSErrors and not logged
+
+**Symptom:** a denied or locked `HKCU\...\Run` write raised a bare
+`PermissionError`; callers showed the raw text and nothing was logged.
+
+**Fix:** `set_startup()` and `startup_command()` wrap registry failures in
+`StartupError` with a readable message and log the failure.
+
+**Test:** `tests/test_hardening.py` -> `StartupRegistryTests`.
+
+## 7. Tray icon failures were silent
+
+**Symptom:** if `Shell_NotifyIconW` failed (Explorer not ready at sign-in),
+nothing was logged; Explorer restarts were invisible in the log.
+
+**Fix:** `tray.py` logs icon add (with a one-time retry warning), removal, and
+`TaskbarCreated` restores.
+
+**Test:** `tests/test_tray.py` (lifecycle still passes) and the runtime log
+check in `tests/test_ui_smoke.py`.
+
+## Note: caught during this work, fixed before release
+
+- The first version of the `--diag` check used `storage.load_presets()` to find
+  an Application ID, which seeded `presets.json` in a folder that should stay
+  read-only. `_default_application_id()` now reads the file directly and
+  falls back to the bundled defaults without writing. Covered by
+  `tests/test_diag.py` -> `test_all_steps_pass_with_fake_discord_and_real_bridge`.
+- The frozen DPI call reported "system" when the manifest had already set
+  PerMonitorV2. `enable_dpi_awareness()` now reports the manifest mode.

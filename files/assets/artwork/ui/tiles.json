@@ -1,0 +1,36 @@
+{
+  "files": [
+    "big_fortnite.png",
+    "big_fortnite_lyre.png",
+    "big_lyre.png",
+    "big_roblox.png",
+    "big_roblox_lyre.png",
+    "card_fortnite.png",
+    "card_fortnite_lyre.png",
+    "card_lyre.png",
+    "card_roblox.png",
+    "card_roblox_lyre.png",
+    "mini_fortnite.png",
+    "mini_fortnite_lyre.png",
+    "mini_lyre.png",
+    "mini_roblox.png",
+    "mini_roblox_lyre.png",
+    "overview_fortnite.png",
+    "overview_fortnite_lyre.png",
+    "overview_lyre.png",
+    "overview_roblox.png",
+    "overview_roblox_lyre.png",
+    "tiny_fortnite.png",
+    "tiny_fortnite_lyre.png",
+    "tiny_lyre.png",
+    "tiny_roblox.png",
+    "tiny_roblox_lyre.png"
+  ],
+  "kinds": {
+    "tiny": 16,
+    "mini": 34,
+    "card": 38,
+    "big": 82,
+    "overview": 100
+  }
+}

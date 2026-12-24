@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "presets": [
+    {
+      "id": "builtin-fortnite-minimal",
+      "name": "Fortnite",
+      "kind": "fortnite_minimal",
+      "enabled": true,
+      "source_type": "builtin",
+      "app_path": "",
+      "website_url": "",
+      "details": "",
+      "state": "",
+      "application_id": "1578202618239393863",
+      "large_image": "https://cdn.discordapp.com/app-assets/1578510299869216919/1578513143263527174.png",
+      "small_image": "",
+      "buttons": []
+    },
+    {
+      "id": "builtin-fortnite-lyre",
+      "name": "Fortnite with Lyre",
+      "kind": "fortnite_lyre",
+      "enabled": true,
+      "source_type": "builtin",
+      "app_path": "",
+      "website_url": "",
+      "details": "Clipping Fortnite",
+      "state": "with Lyre",
+      "application_id": "1578510299869216919",
+      "large_image": "fortnite_cover",
+      "small_image": "lyre_icon",
+      "buttons": [
+        {
+          "label": "Get Fortnite",
+          "url": "https://www.fortnite.com/"
+        }
+      ]
+    },
+    {
+      "id": "builtin-roblox-lyre",
+      "name": "Roblox with Lyre",
+      "kind": "roblox_lyre",
+      "enabled": true,
+      "source_type": "builtin",
+      "app_path": "",
+      "website_url": "",
+      "details": "Clipping Roblox",
+      "state": "with Lyre",
+      "application_id": "1579294702530728066",
+      "large_image": "roblox_cover",
+      "small_image": "lyre_icon",
+      "buttons": [
+        {
+          "label": "Get Roblox",
+          "url": "https://www.roblox.com/"
+        }
+      ]
+    },
+    {
+      "id": "minecraft-test",
+      "name": "Minecraft (test preset)",
+      "kind": "custom",
+      "enabled": false,
+      "source_type": "either",
+      "app_path": "Minecraft.exe",
+      "website_url": "https://minecraft.net/",
+      "details": "Testing Minecraft",
+      "state": "via Custom Discord RPCs",
+      "application_id": "",
+      "large_image": "",
+      "small_image": "",
+      "buttons": []
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+# Changelog
+
+All notable changes to Custom Discord RPCs are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+semantic versioning.
+
+## [1.0.0] - 2026-12-24
+
+First public release. Everything from the 0.1.0 private beta is kept, with the
+production hardening below.
+
+### Added
+- Rotating log file at `%LOCALAPPDATA%\Custom Discord RPCs\logs\app.log`
+  (1 MB, three backups, timestamps, levels, module names) with a redaction
+  filter for pairing keys, tab titles/URLs, and HTTP secrets.
+- **Open logs folder** button in Settings > Advanced and in the error and
+  recovery dialogs.
+- Global crash handling: `sys.excepthook`, `threading.excepthook`, and Tk
+  `report_callback_exception` log the full traceback and show an error dialog
+  ("Something went wrong - details were saved to the log") with **Open logs
+  folder**.
+- Self-healing configs: a damaged `presets.json`, `settings.json`, or
+  `pairing.key` is renamed to `<name>.corrupt-<timestamp>`, replaced with safe
+  defaults, and reported in a recovery dialog. The app keeps starting.
+- Settings and presets schema versions with automatic migration and a
+  pre-migration backup (`settings.json.v0.1.bak`, `presets.json.v1.bak`).
+- High-DPI awareness (PerMonitorV2 manifest plus runtime call) and multi-monitor
+  placement: window and dialogs are clamped to visible monitor work areas.
+- Resume-from-sleep recovery: a clock jump re-creates the browser bridge and
+  retries Discord immediately.
+- `--diag` self-check: config, Discord pipe, Discord IPC handshake, bridge
+  reachability, and browser-helper pairing. PASS/FAIL per step, an actionable
+  fix per failure, and `<data folder>\diag-report.txt`.
+- PyInstaller build (`Custom Discord RPCs.spec`, version resource, icon,
+  manifest) producing `dist\Custom Discord RPCs\Custom Discord RPCs.exe`.
+- Inno Setup script (`installer\Custom Discord RPCs.iss`): per-user wizard,
+  Start Menu shortcut, Add/Remove Programs entry, optional "Start with
+  Windows" task, and an uninstaller that asks whether to keep the data folder.
+- Documents: `RELEASE.md`, `BUGS_FIXED.md`, `scripts/VERIFY_LIVE.md`,
+  `docs/CLEAN_VM_CHECKLIST.md`.
+
+### Fixed
+- Discord IPC discovery on Python 3.13 / Windows 11: pypresence 4.6.2 scanned
+  `\\?\pipe` and found nothing (WinError 22) while Discord was running. The
+  app now finds `\\.\pipe\discord-ipc-N` itself.
+- `Authorization: Bearer <token>` redaction now removes the token as well.
+- Startup registry failures show a readable message instead of a raw OSError.
+- Tray icon failures no longer fail silently; add, remove, and Explorer
+  restarts are logged.
+- Long-running worker threads and Tk callbacks can no longer fail silently
+  under `pythonw.exe`.
+
+### Changed
+- Version 1.0.0 (app, extension manifest, file version resource).
+- `main()` installs logging, exception hooks, and config recovery before the
+  window opens.
+- `paths` and `startup` understand a frozen (PyInstaller) build.
+- End users install one setup exe. Python 3.13, `Setup.bat`, and `Run.vbs` are
+  now only the developer path.
+- `files/scripts/build_test_zip.py` includes the new modules and writes
+  `dist/Custom-Discord-RPCs-v1.0.0-test.zip`.
+
+### Security
+- No change to the browser bridge: loopback only, Host header check,
+  constant-time pairing-key compare, bounded body, tab schema validation, and
+  in-memory tab storage only (never written to disk or logs).

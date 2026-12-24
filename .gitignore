@@ -1,0 +1,14 @@
+# Local virtual environment
+.venv/
+
+# Build output
+build/
+dist/
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Logs
+*.log

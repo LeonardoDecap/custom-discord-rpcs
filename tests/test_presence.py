@@ -54,13 +54,18 @@ FORTNITE_XBOX = tab(
 )
 
 
+def no_discord():
+    """Probe used by idle tests: no Discord pipe, so the state is Disconnected."""
+    return False
+
+
 class PresenceRuntimeTests(unittest.TestCase):
     def setUp(self):
         self.presets = support.default_presets()
 
     def test_connect_update_and_clear_when_trigger_closes(self):
         factory = FakeFactory()
-        runtime = PresenceRuntime(client_factory=factory)
+        runtime = PresenceRuntime(client_factory=factory, discord_probe=no_discord)
         result = runtime.tick(1000.0, self.presets, set(), [FORTNITE_XBOX], True, False)
         self.assertEqual(result.preset["name"], "Fortnite")
         self.assertEqual(runtime.discord, "Connected")
@@ -84,7 +89,7 @@ class PresenceRuntimeTests(unittest.TestCase):
 
     def test_lyre_switch_reconnects_with_same_start(self):
         factory = FakeFactory()
-        runtime = PresenceRuntime(client_factory=factory)
+        runtime = PresenceRuntime(client_factory=factory, discord_probe=no_discord)
         runtime.tick(1000.0, self.presets, set(), [FORTNITE_XBOX], True, False)
         first = factory.clients[0]
         runtime.tick(1010.0, self.presets, {"lyre.exe"}, [FORTNITE_XBOX], True, False)
@@ -110,7 +115,7 @@ class PresenceRuntimeTests(unittest.TestCase):
 
     def test_roblox_without_lyre_clears_and_preserves_timer(self):
         factory = FakeFactory()
-        runtime = PresenceRuntime(client_factory=factory)
+        runtime = PresenceRuntime(client_factory=factory, discord_probe=no_discord)
         runtime.tick(2000.0, self.presets, {"robloxplayerbeta.exe", "lyre.exe"}, [], True, False)
         client = factory.clients[0]
         self.assertEqual(client.client_id, "1579294702530728066")
@@ -131,7 +136,7 @@ class PresenceRuntimeTests(unittest.TestCase):
 
     def test_pause_clears_and_resume_keeps_timer(self):
         factory = FakeFactory()
-        runtime = PresenceRuntime(client_factory=factory)
+        runtime = PresenceRuntime(client_factory=factory, discord_probe=no_discord)
         runtime.tick(3000.0, self.presets, set(), [FORTNITE_XBOX], True, False)
         client = factory.clients[0]
         paused = runtime.tick(3010.0, self.presets, set(), [FORTNITE_XBOX], True, True)
@@ -146,7 +151,7 @@ class PresenceRuntimeTests(unittest.TestCase):
 
     def test_connect_failure_shows_waiting_and_retries_promptly(self):
         factory = FakeFactory(fail_times=1)
-        runtime = PresenceRuntime(client_factory=factory)
+        runtime = PresenceRuntime(client_factory=factory, discord_probe=no_discord)
         waiting = runtime.tick(4000.0, self.presets, set(), [FORTNITE_XBOX], True, False)
         self.assertEqual(waiting.preset["name"], "Fortnite")
         self.assertEqual(waiting.start, 4000)
@@ -168,7 +173,7 @@ class PresenceRuntimeTests(unittest.TestCase):
 
     def test_update_failure_disconnects_and_retries(self):
         factory = FakeFactory(fail_update=True)
-        runtime = PresenceRuntime(client_factory=factory)
+        runtime = PresenceRuntime(client_factory=factory, discord_probe=no_discord)
         runtime.tick(5000.0, self.presets, set(), [FORTNITE_XBOX], True, False)
         self.assertEqual(runtime.discord, "Waiting for Discord")
         self.assertEqual(len(factory.clients), 1)
@@ -186,7 +191,7 @@ class PresenceRuntimeTests(unittest.TestCase):
 
     def test_waiting_preserves_timer_and_clears_when_trigger_closes(self):
         factory = FakeFactory(fail_times=5)
-        runtime = PresenceRuntime(client_factory=factory)
+        runtime = PresenceRuntime(client_factory=factory, discord_probe=no_discord)
         waiting = runtime.tick(4100.0, self.presets, set(), [FORTNITE_XBOX], True, False)
         self.assertEqual(waiting.preset["name"], "Fortnite")
         self.assertEqual(waiting.start, 4100)
@@ -214,7 +219,7 @@ class PresenceRuntimeTests(unittest.TestCase):
 
     def test_discord_restart_detected_without_30s_wait_and_reconnects_same_timer(self):
         factory = FakeFactory()
-        runtime = PresenceRuntime(client_factory=factory)
+        runtime = PresenceRuntime(client_factory=factory, discord_probe=no_discord)
         first = runtime.tick(4200.0, self.presets, set(), [FORTNITE_XBOX], True, False)
         self.assertEqual(first.start, 4200)
         self.assertEqual(runtime.discord, "Connected")
@@ -240,7 +245,7 @@ class PresenceRuntimeTests(unittest.TestCase):
 
     def test_retry_now_skips_backoff(self):
         factory = FakeFactory(fail_times=1)
-        runtime = PresenceRuntime(client_factory=factory)
+        runtime = PresenceRuntime(client_factory=factory, discord_probe=no_discord)
         runtime.tick(4300.0, self.presets, set(), [FORTNITE_XBOX], True, False)
         self.assertEqual(runtime.discord, "Waiting for Discord")
         runtime.tick(4300.1, self.presets, set(), [FORTNITE_XBOX], True, False)
@@ -253,7 +258,7 @@ class PresenceRuntimeTests(unittest.TestCase):
 
     def test_periodic_update_and_shutdown_clear(self):
         factory = FakeFactory()
-        runtime = PresenceRuntime(client_factory=factory)
+        runtime = PresenceRuntime(client_factory=factory, discord_probe=no_discord)
         runtime.tick(6000.0, self.presets, set(), [FORTNITE_XBOX], True, False)
         client = factory.clients[0]
         self.assertEqual(len(client.updates), 1)
@@ -281,13 +286,52 @@ class PresenceRuntimeTests(unittest.TestCase):
             large_image="",
         )
         factory = FakeFactory()
-        runtime = PresenceRuntime(client_factory=factory)
+        runtime = PresenceRuntime(client_factory=factory, discord_probe=no_discord)
         result = runtime.tick(7000.0, [preset], {"minecraft.exe"}, [], True, False)
         self.assertEqual(result.preset["name"], "Fields Preset")
         fields = factory.clients[0].updates[0]
         self.assertEqual(fields, {"start": 7000, "state": "Building"})
         self.assertNotIn("details", fields)
         self.assertNotIn("large_image", fields)
+
+    def test_idle_reports_ready_when_discord_pipe_exists(self):
+        factory = FakeFactory()
+        runtime = PresenceRuntime(client_factory=factory, discord_probe=lambda: True)
+        idle = runtime.tick(8000.0, self.presets, set(), [], True, False)
+        self.assertIsNone(idle.preset)
+        self.assertEqual(runtime.discord, "Ready")
+        self.assertEqual(factory.calls, [], "no handshake while nothing matches")
+        # Discord closes while idle: back to Disconnected.
+        runtime.discord_probe = no_discord
+        runtime.tick(8000.3, self.presets, set(), [], True, False)
+        self.assertEqual(runtime.discord, "Disconnected")
+        # A broken probe must never crash the worker.
+        def broken_probe():
+            raise OSError("probe failed")
+        runtime.discord_probe = broken_probe
+        runtime.tick(8000.6, self.presets, set(), [], True, False)
+        self.assertEqual(runtime.discord, "Disconnected")
+        # Paused wins over Ready.
+        runtime.discord_probe = lambda: True
+        runtime.tick(8000.9, self.presets, set(), [], True, True)
+        self.assertEqual(runtime.discord, "Paused")
+
+    def test_ready_idle_connects_when_a_preset_matches(self):
+        factory = FakeFactory()
+        runtime = PresenceRuntime(client_factory=factory, discord_probe=lambda: True)
+        runtime.tick(8100.0, self.presets, set(), [], True, False)
+        self.assertEqual(runtime.discord, "Ready")
+        active = runtime.tick(8101.0, self.presets, set(), [FORTNITE_XBOX], True, False)
+        self.assertEqual(active.preset["name"], "Fortnite")
+        self.assertEqual(runtime.discord, "Connected")
+        self.assertEqual(factory.clients[0].updates[0]["start"], 8101)
+        # The preset closes and the 4 s hold ends: state goes back to Ready.
+        held = runtime.tick(8105.0, self.presets, set(), [], True, False)
+        self.assertEqual(held.preset["name"], "Fortnite")
+        closed = runtime.tick(8106.0, self.presets, set(), [], True, False)
+        self.assertIsNone(closed.preset)
+        self.assertEqual(runtime.discord, "Ready")
+        self.assertEqual(factory.clients[0].cleared, 1)
 
 
 if __name__ == "__main__":

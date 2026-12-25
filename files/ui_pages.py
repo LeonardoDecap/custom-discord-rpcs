@@ -132,6 +132,10 @@ def footer_state(status: dict, now: float) -> tuple[str, str, str]:
         if active:
             return "Connected", f"Sharing {preset}" + (f" · {clock}" if clock else ""), "success"
         return "Connected", "Nothing shared", "success"
+    if discord == "Ready":
+        if active:
+            return "Connecting", f"{preset} ready", "amber"
+        return "Discord ready", "Nothing shared", "success"
     if discord == "Waiting for Discord":
         return "Waiting for Discord", (f"{preset} ready" if active else "Nothing shared"), "amber"
     if discord == "Reconnecting":
@@ -396,6 +400,10 @@ def _overview_connection(app) -> tuple[str, str, str]:
                 "success",
             )
         return "Discord connected", "Discord is ready and waiting for a matching preset.", "success"
+    if discord == "Ready":
+        if active:
+            return "Connecting to Discord", "Opening the Discord pipe so the activity can start.", "amber"
+        return "Discord ready", "Discord is running. Sharing starts when a preset matches.", "success"
     if discord == "Reconnecting":
         return "Reconnecting to Discord", "Discord closed or restarted. Your preset and timer are kept while the app reconnects on its own.", "amber"
     if discord == "Waiting for Discord":

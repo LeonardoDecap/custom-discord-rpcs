@@ -17,6 +17,8 @@ Reconnect behavior:
   one. One pipe per signed-in account or per client can exist.
 - Status shows "Waiting for Discord" for a first connect and "Reconnecting"
   after a lost connection. Temporary failures are never shown as final errors.
+- With no active preset the app still checks for a Discord IPC pipe. An open
+  Discord app shows "Ready" instead of "Disconnected".
 """
 from __future__ import annotations
 
@@ -71,6 +73,11 @@ def ipc_pipe_candidates() -> list[tuple[int, str]]:
         if _pipe_exists(path):
             candidates.append((index, path))
     return candidates
+
+
+def discord_pipes_present() -> bool:
+    """True when a Discord IPC pipe exists, so Discord desktop is running."""
+    return bool(ipc_pipe_candidates())
 
 
 def find_ipc_pipe(pipe=None) -> str | None:
@@ -134,6 +141,7 @@ def cancel_handshakes() -> None:
 
 
 CONNECTED = "Connected"
+READY = "Ready"
 WAITING = "Waiting for Discord"
 RECONNECTING = "Reconnecting"
 PAUSED = "Paused"
@@ -333,9 +341,10 @@ class PresenceRuntime:
     RETRY_DELAYS = (0.5, 1.0, 2.0, 3.0)
     RETRY_MAX = RETRY_DELAYS[-1]
 
-    def __init__(self, engine: Engine | None = None, client_factory=None):
+    def __init__(self, engine: Engine | None = None, client_factory=None, discord_probe=None):
         self.engine = engine or Engine()
         self.client_factory = client_factory or PypresenceClient
+        self.discord_probe = discord_probe or discord_pipes_present
         self.client = None
         self.last_update = 0.0
         self.retry_at = 0.0
@@ -370,6 +379,13 @@ class PresenceRuntime:
         self.retry_at = 0.0
         self.retry_count = 0
         self.retry_delay = 0.0
+
+    def _discord_present(self) -> bool:
+        """Ask the probe whether a Discord IPC pipe exists; errors mean no pipe."""
+        try:
+            return bool(self.discord_probe())
+        except Exception:
+            return False
 
     @staticmethod
     def _client_alive(client) -> bool:
@@ -431,13 +447,17 @@ class PresenceRuntime:
         if preset is None or not result.application_id:
             if self.client is not None:
                 self._disconnect(clear=True)
-            self.discord = PAUSED if result.paused else DISCONNECTED
             self._clear_published()
             self.publication_error = ""
             self.last_error_name = ""
             self.last_update = 0.0
             self.had_connection = False
             self._reset_retry()
+            if result.paused:
+                self.discord = PAUSED
+            else:
+                # Nothing to share: an open Discord app is Ready, not missing.
+                self.discord = READY if self._discord_present() else DISCONNECTED
             return result
 
         application_id = str(result.application_id)

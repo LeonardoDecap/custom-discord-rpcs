@@ -17,7 +17,7 @@ Result tracking:
 
 ## 0. Prepare
 
-1. Install the build: run `Custom-Discord-RPCs-Setup-1.0.1.exe` (or, for a dev
+1. Install the build: run `Custom-Discord-RPCs-Setup-1.0.2.exe` (or, for a dev
    checkout, run `Setup.bat` once, then `Run.vbs`).
 2. Confirm the app opens to **Overview** and the status bar shows Discord state.
 3. Open **Settings > Advanced** and confirm the **Open logs folder** button
@@ -34,7 +34,9 @@ version has no IPC pipe.
    - If `discord-pipe` fails: Discord desktop is not running.
    - If `discord-ipc` fails: restart Discord and run `--diag` again.
 2. With the app open and no matching game, confirm the footer says
-   `Discord not connected` (nothing is shown in Discord).
+   `Discord ready - Nothing shared` while Discord is open, and
+   `Discord not connected` after Discord is closed (nothing is shown in
+   Discord).
 3. Start a preset trigger. Easiest: enable the bundled **Minecraft (test
    preset)** (`Either`, `Minecraft.exe`), or run `Minecraft.exe` / open
    `https://minecraft.net/` with the browser helper paired.

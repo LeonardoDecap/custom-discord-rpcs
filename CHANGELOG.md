@@ -4,6 +4,25 @@ All notable changes to Custom Discord RPCs are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning.
 
+## [1.0.2] - 2026-12-25
+
+Fixes the false "Discord not connected" report while Discord desktop is open.
+
+### Fixed
+- With no active preset, the worker now checks for a Discord IPC pipe
+  (`discord-ipc-0..9`) on every tick. An open Discord desktop app shows
+  `Discord ready` in the footer and the Overview card ("Discord is running.
+  Sharing starts when a preset matches.") instead of `Discord not connected`
+  with "The Discord desktop app isn't running". No handshake is sent while
+  nothing matches.
+- `Discord not connected` now means no pipe was found. Paused still wins over
+  the idle check, a closed Discord returns to `Discord not connected`, and a
+  probe error is treated as no pipe.
+- The idle state `Ready` is handled by the footer, the Overview connection
+  card, the tray tooltip logic, "Open Discord when it isn't running", and the
+  Home/Overview status helpers. `Ready` with a matching preset shows
+  `Connecting` and never claims the activity is shared.
+
 ## [1.0.1] - 2026-12-24
 
 Fixes for the "Connected but no activity is visible" report on Discord and

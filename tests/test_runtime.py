@@ -60,6 +60,7 @@ class RuntimeServiceTests(unittest.TestCase):
             port=0,
             process_provider=lambda: set(self.running),
             client_factory=factory,
+            discord_probe=lambda: False,
         )
         self.clients.clear()
 
@@ -256,6 +257,7 @@ class RuntimeServiceTests(unittest.TestCase):
                 port=0,
                 process_provider=lambda: set(running),
                 client_factory=flaky_factory,
+                discord_probe=lambda: False,
             )
 
             def wait_local(predicate, timeout=5.0):
@@ -305,6 +307,32 @@ class RuntimeServiceTests(unittest.TestCase):
                 service.shutdown()
         finally:
             temp.cleanup()
+
+    def test_idle_with_discord_open_reports_ready_not_disconnected(self):
+        service = RuntimeService(
+            self.data_dir,
+            self.key,
+            port=0,
+            process_provider=lambda: set(),
+            client_factory=lambda app_id: RecordingClient(app_id),
+            discord_probe=lambda: True,
+        )
+        try:
+            service.start()
+            deadline = time.monotonic() + 4.0
+            snap = None
+            while time.monotonic() < deadline:
+                snap = service.snapshot()
+                if snap["live"] and snap["discord"] == "Ready":
+                    break
+                time.sleep(0.05)
+            self.assertIsNotNone(snap)
+            self.assertTrue(snap["live"])
+            self.assertEqual(snap["discord"], "Ready")
+            self.assertEqual(snap["preset"], "None")
+            self.assertEqual(self.clients, [], "no handshake while nothing matches")
+        finally:
+            service.shutdown()
 
     def test_bridge_port_conflict_reports_readable_error(self):
         other = RuntimeService(

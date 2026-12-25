@@ -75,6 +75,7 @@ class RuntimeService:
         settings: dict | None = None,
         discord_launcher=None,
         presets: list[dict] | None = None,
+        discord_probe=None,
     ):
         self.data_dir = Path(data_dir)
         self.pairing_key = pairing_key
@@ -88,7 +89,9 @@ class RuntimeService:
         self._discord_launcher = discord_launcher or launch_discord_desktop
         self._last_discord_launch = float("-inf")
         self.engine = Engine()
-        self.runtime = PresenceRuntime(engine=self.engine, client_factory=client_factory)
+        self.runtime = PresenceRuntime(
+            engine=self.engine, client_factory=client_factory, discord_probe=discord_probe
+        )
         self.runtime.auto_reconnect = bool(self._settings["auto_reconnect"])
         self.tabs_store = BrowserTabStore()
         self.bridge: LocalBridge | None = None
@@ -230,7 +233,7 @@ class RuntimeService:
             return
         with self._settings_lock:
             enabled = bool(self._settings.get("launch_discord"))
-        if not enabled or self.runtime.discord == "Connected":
+        if not enabled or self.runtime.discord in ("Connected", "Ready"):
             return
         if now - self._last_discord_launch < DISCORD_LAUNCH_INTERVAL:
             return
@@ -316,7 +319,7 @@ class RuntimeService:
         self.runtime.auto_reconnect = bool(cleaned["auto_reconnect"])
         if cleaned["auto_reconnect"] and not previous.get("auto_reconnect", True):
             self.runtime.retry_now()
-        if not cleaned["auto_reconnect"] and self.runtime.discord not in ("Connected", "Paused"):
+        if not cleaned["auto_reconnect"] and self.runtime.discord not in ("Connected", "Paused", "Ready"):
             self.runtime.retry_at = float("inf")
             self.runtime.retry_delay = 0.0
 

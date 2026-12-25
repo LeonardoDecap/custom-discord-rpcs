@@ -1,3 +1,4 @@
+import types
 import unittest
 
 import support
@@ -9,6 +10,7 @@ from app import (
     overview_dashboard,
     preset_card_view,
 )
+from ui_pages import _overview_connection, footer_state
 
 
 def status(**overrides):
@@ -179,6 +181,12 @@ class HomeSummaryTests(unittest.TestCase):
         self.assertEqual(summary["share_answer"], "Checking...")
         self.assertEqual(summary["next_action"], "edit")
 
+    def test_ready_when_discord_is_open_and_idle(self):
+        summary = home_summary(status(discord="Ready"), self.presets, now=1000.0)
+        self.assertEqual(summary["discord_answer"], "Ready")
+        self.assertIn("Discord is open", summary["discord_detail"])
+        self.assertNotEqual(summary["next_action"], "retry")
+
     def test_roblox_without_lyre_reason_is_visible_while_idle(self):
         summary = home_summary(
             status(
@@ -283,6 +291,14 @@ class OverviewDashboardTests(unittest.TestCase):
         self.assertEqual(content["cards"]["preset"]["value"], "None detected")
         self.assertNotIn("Sharing", content["activity"]["description"])
 
+    def test_ready_no_preset_shows_idle_and_ready_card(self):
+        content = overview_dashboard(status(discord="Ready"), self.presets, now=1000.0)
+        self.assertEqual(content["activity"]["name"], "No active presence")
+        self.assertEqual(content["activity"]["badge"], "Idle")
+        self.assertEqual(content["cards"]["discord"]["value"], "Ready")
+        self.assertEqual(content["cards"]["discord"]["tone"], "success")
+        self.assertIn("Discord is open", content["cards"]["discord"]["detail"])
+
     def test_paused_state_uses_same_pause_state_everywhere(self):
         content = overview_dashboard(
             status(
@@ -352,6 +368,44 @@ class OverviewDashboardTests(unittest.TestCase):
         self.assertEqual(activity["artwork_seed"], custom["name"])
         self.assertEqual(activity["details"], custom["details"])
         self.assertEqual(activity["state"], custom["state"])
+
+
+class ConnectionCardTests(unittest.TestCase):
+    def app(self, **status_overrides):
+        status = {"live": True, "discord": "Disconnected", "preset": "None", "paused": False}
+        status.update(status_overrides)
+        return types.SimpleNamespace(status=status)
+
+    def test_idle_with_discord_open_shows_ready_not_not_connected(self):
+        app = self.app(discord="Ready")
+        title, message, tone = _overview_connection(app)
+        self.assertEqual(title, "Discord ready")
+        self.assertIn("Discord is running", message)
+        self.assertEqual(tone, "success")
+        self.assertEqual(
+            footer_state(app.status, 1000.0),
+            ("Discord ready", "Nothing shared", "success"),
+        )
+
+    def test_idle_with_discord_closed_still_says_not_connected(self):
+        app = self.app(discord="Disconnected")
+        title, message, tone = _overview_connection(app)
+        self.assertEqual(title, "Discord not connected")
+        self.assertIn("isn't running", message)
+        self.assertEqual(tone, "amber")
+        self.assertEqual(
+            footer_state(app.status, 1000.0),
+            ("Discord not connected", "Nothing shared", "amber"),
+        )
+
+    def test_ready_with_active_preset_does_not_claim_sharing(self):
+        app = self.app(discord="Ready", preset="Fortnite")
+        title, _message, tone = _overview_connection(app)
+        self.assertEqual(title, "Connecting to Discord")
+        self.assertEqual(tone, "amber")
+        footer_title, footer_sub, _tone = footer_state(app.status, 1000.0)
+        self.assertEqual(footer_title, "Connecting")
+        self.assertEqual(footer_sub, "Fortnite ready")
 
 
 class PresetCardViewTests(unittest.TestCase):

@@ -184,3 +184,39 @@ so.
 **Live check:** on the build machine, Sunbird exposed `discord-ipc-0` for one
 account and `discord-ipc-1` for the other; both accounts were set to
 `Invisible` when checked, so the activity stayed hidden on the Discord side.
+
+# Bugs fixed in 1.0.2
+
+Report: the app said `Discord not connected` ("The Discord desktop app isn't
+running") while Discord desktop was open.
+
+## 12. Idle state never checked for a running Discord
+
+**Symptom:** Discord desktop was open, the app window was on Overview, and
+the card and footer said `Discord not connected` / "The Discord desktop app
+isn't running, so the RPC pipe can't open yet". The log showed no connection
+attempt after the app started at 14:31:00. Only the Lyre overlay was running,
+so no preset matched.
+
+**Cause:** `PresenceRuntime.tick()` only looked for Discord when a preset was
+active. With no match it set `discord = "Disconnected"` unconditionally, and
+the UI maps `Disconnected` to "Discord isn't running".
+
+**Fix:** With no active preset (and not paused), `PresenceRuntime.tick()` calls
+a probe (`discord_pipes_present()`, default `ipc_pipe_candidates()`) and sets
+the new state `Ready` when a pipe exists. No handshake is sent while idle.
+`RuntimeService` accepts an injectable `discord_probe` for tests. The footer
+shows `Discord ready - Nothing shared`, the Overview card shows `Discord ready`
+with "Discord is running. Sharing starts when a preset matches.", and the
+Home/Overview helpers and "Open Discord when it isn't running" treat `Ready`
+like an open Discord. `Ready` with an active preset shows `Connecting`.
+
+**Test:** `tests/test_presence.py` -> `test_idle_reports_ready_when_discord_pipe_exists`,
+`test_ready_idle_connects_when_a_preset_matches`;
+`tests/test_runtime.py` -> `test_idle_with_discord_open_reports_ready_not_disconnected`;
+`tests/test_home_state.py` -> `test_ready_when_discord_is_open_and_idle`,
+`test_ready_no_preset_shows_idle_and_ready_card`, `ConnectionCardTests`.
+**Live check:** with Discord desktop running and nothing matching, the real
+`RuntimeService` worker reported `discord=Ready`, `preset=None`, zero
+handshakes, and the real Overview card and footer functions returned
+"Discord ready".

@@ -1,4 +1,4 @@
-# Custom Discord RPCs 1.0.1
+# Custom Discord RPCs 1.0.2
 
 Local Discord Rich Presence for Windows. Pick a game or a website, and the app
 shows your activity on Discord through the Discord desktop app. No bot token,
@@ -18,7 +18,7 @@ no OAuth secret, and no Discord login are needed or accepted.
 ## Install (end users)
 
 1. Download
-   [`Custom-Discord-RPCs-Setup-1.0.1.exe`](https://github.com/LeonardoDecap/custom-discord-rpcs/releases/latest).
+   [`Custom-Discord-RPCs-Setup-1.0.2.exe`](https://github.com/LeonardoDecap/custom-discord-rpcs/releases/latest).
 2. Run it. The installer is per-user (no administrator prompt) and includes
    everything the app needs. **Python is not required.**
 3. Choose the optional tasks: desktop shortcut, and "Start with Windows".
@@ -44,8 +44,9 @@ uninstaller asks whether to keep your data folder. A silent uninstall
 ## Quick start
 
 1. Open the app. **Overview** shows your presets and the live status bar.
-2. Open Discord desktop and sign in. The footer changes from
-   `Discord not connected` to connected when a preset matches.
+2. Open Discord desktop and sign in. With Discord open and no preset active,
+   the footer shows `Discord ready - Nothing shared`. When a preset matches,
+   it changes to `Connected - Sharing <preset>`.
 3. To test without a game: **Presets > Minecraft (test preset)**, turn
    **Enabled** on, **Save**, then run `Minecraft.exe` or open
    `https://minecraft.net/` with the browser helper paired.
@@ -170,6 +171,10 @@ home pages, and catalog pages do not activate Fortnite.
 - Status shows `Waiting for Discord` (or `Connecting`) for a first connect and
   `Reconnecting` after a lost connection. Temporary failures are not shown as
   final errors.
+- With no active preset, the worker still checks for a Discord IPC pipe on
+  every tick (no handshake is sent). An open Discord app shows `Discord ready`
+  in the footer and the Overview card. `Discord not connected` means no
+  `discord-ipc-0..9` pipe was found.
 - The active preset and its timer are kept while the trigger stays valid. A
   match that disappears for a moment (for example one browser-helper report
   while a page reloads) stays active for 4 s before the presence clears and the
@@ -237,7 +242,9 @@ Exit code is 0 only when all five pass.
 
 Common fixes:
 
-- `discord-pipe` fails: open the Discord desktop app and sign in.
+- `discord-pipe` fails: open the Discord desktop app and sign in. If the
+  footer says `Discord not connected` while Discord is open (for example the
+  browser version of Discord), restart Discord desktop and run `--diag`.
 - `discord-ipc` fails: restart Discord, then run `--diag` again.
 - Discord shows `Connected` but nothing appears on your profile: in Discord open
   **User Settings > Activity Privacy** and turn on **Display current activity
@@ -260,26 +267,29 @@ Command-line options: `--data-dir PATH` (use another data folder), `--port N`
 
 ## What is verified
 
-Automated (run on the build machine on 2026-12-24; see `RELEASE.md`):
+Automated (run on the build machine on 2026-12-25; see `RELEASE.md`):
 
-- The full unittest suite passes: 166 tests, covering logging, redaction,
+- The full unittest suite passes: 174 tests, covering logging, redaction,
   exception hooks (including a real Tk callback), every corrupt-config mode,
   schema migration from 0.1.0 data, windowing clamps, startup registry errors,
   frozen paths, resume recovery, the `--diag` steps, the IPC pipe lookup and
   multi-pipe fallback, cancelled handshakes, the 4 s dropout hold, the
-  connecting state during a slow handshake, and a real window probe that
-  drives Overview, Presets, Settings, dialogs, keyboard focus, and the minimum
-  size. The suite uses a fake Discord client.
+  connecting state during a slow handshake, the idle `Ready` state (probe
+  true, false, error, paused, connect on match, Overview card and footer
+  text), and a real window probe that drives Overview, Presets, Settings,
+  dialogs, keyboard focus, and the minimum size. The suite uses a fake Discord
+  client.
 - The PyInstaller build (`dist\Custom Discord RPCs\Custom Discord RPCs.exe`)
-  ran `--diag` with 5 of 5 checks passing against a running Sunbird (new
-  Discord desktop client) that exposes `discord-ipc-0` and `discord-ipc-1`.
+  ran `--diag` with 5 of 5 checks passing against Discord desktop running on
+  the build machine, and reported file and product version 1.0.2.
 - A live run of the real worker against Sunbird connected to `discord-ipc-0`
   in 0.6 s; Sunbird acknowledged `SET_ACTIVITY` for application
   `1578202618239393863` (name, details, state, timestamps). The presence
   cleared about 4 s after the trigger went away.
-- The built exe started and quit cleanly with `--smoke-quit-ms` and wrote
-  `logs\app.log`.
-- The Inno Setup script compiled to `dist\Custom-Discord-RPCs-Setup-1.0.1.exe`.
+- With Discord desktop open and nothing matching, the real worker reported
+  `Ready` (no handshake sent), and the Overview card and footer functions
+  returned "Discord ready".
+- The Inno Setup script compiled to `dist\Custom-Discord-RPCs-Setup-1.0.2.exe`.
 
 Not verified here - manual steps still required (follow `scripts/VERIFY_LIVE.md`):
 

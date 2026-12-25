@@ -1,6 +1,6 @@
 # Release guide
 
-Version: **1.0.1**. Keep these files in sync when the version changes:
+Version: **1.0.2**. Keep these files in sync when the version changes:
 `files/paths.py` (`VERSION`), `packaging/version_info.txt`,
 `installer/Custom Discord RPCs.iss`, `files/extension/manifest.json`,
 `CHANGELOG.md`.
@@ -9,9 +9,9 @@ Version: **1.0.1**. Keep these files in sync when the version changes:
 
 | Artifact | Path | Notes |
 |---|---|---|
-| Installer | `dist\Custom-Discord-RPCs-Setup-1.0.1.exe` | The only file end users need. |
+| Installer | `dist\Custom-Discord-RPCs-Setup-1.0.2.exe` | The only file end users need. |
 | App folder | `dist\Custom Discord RPCs\` | `Custom Discord RPCs.exe` + `_internal\` (icon, manifest, version resource). Produced by PyInstaller. |
-| Dev test ZIP | `dist\Custom-Discord-RPCs-v1.0.1-test.zip` | Optional. Source checkout for testers with Python 3.13. |
+| Dev test ZIP | `dist\Custom-Discord-RPCs-v1.0.2-test.zip` | Optional. Source checkout for testers with Python 3.13. |
 
 ## Build prerequisites (developers only)
 
@@ -49,7 +49,7 @@ Run from the repository root in PowerShell or Git Bash:
    "C:\Program Files (x86)\Inno Setup 7\ISCC.exe" "installer\Custom Discord RPCs.iss"
    ```
 
-   Result: `dist\Custom-Discord-RPCs-Setup-1.0.1.exe`.
+   Result: `dist\Custom-Discord-RPCs-Setup-1.0.2.exe`.
 
 4. Optional dev ZIP:
 
@@ -60,12 +60,14 @@ Run from the repository root in PowerShell or Git Bash:
 5. Record the hashes for the release page:
 
    ```
-   powershell -NoProfile -Command "Get-FileHash 'dist\Custom-Discord-RPCs-Setup-1.0.1.exe','dist\Custom Discord RPCs\Custom Discord RPCs.exe' -Algorithm SHA256 | Format-List"
+   powershell -NoProfile -Command "Get-FileHash 'dist\Custom-Discord-RPCs-Setup-1.0.2.exe','dist\Custom Discord RPCs\Custom Discord RPCs.exe' -Algorithm SHA256 | Format-List"
    ```
 
-## What was verified automatically (build machine, 2026-12-24)
+## What was verified automatically (build machine, 2026-12-25)
 
-- Full unittest suite: 166 tests pass, including the 1.0.1 cases for the
+- Full unittest suite: 174 tests pass, including the new 1.0.2 cases for the
+  idle `Ready` state (probe true, probe false, probe error, paused, connect on
+  match, the Overview card and footer text) and the 1.0.1 cases for the
   multi-pipe fallback, cancelled handshakes, the 4 s dropout hold, and the
   in-progress snapshot during a slow handshake.
 - PyInstaller build with `.venv\Scripts\python.exe -m PyInstaller` (PyInstaller
@@ -75,14 +77,18 @@ Run from the repository root in PowerShell or Git Bash:
     Discord desktop client) that exposes `discord-ipc-0` and `discord-ipc-1`;
   - started and quit cleanly with `--smoke-quit-ms` and wrote `logs\app.log`
     with start, bridge, worker, shutdown, and exit entries;
-  - reported its embedded PerMonitorV2 manifest and 1.0.1 version resource.
+  - reported its embedded PerMonitorV2 manifest and 1.0.2 version resource.
 - Live run of the real worker (`RuntimeService` + `PypresenceClient`) against
   running Sunbird: connected in 0.6 s to `discord-ipc-0`, Sunbird acknowledged
   `SET_ACTIVITY` for application `1578202618239393863` (name, details, state,
   timestamps), the timer was kept, and the presence cleared about 4 s after
   the trigger went away.
+- With Discord desktop open and nothing matching (only the Lyre overlay
+  running), the real `RuntimeService` worker reported `discord=Ready` and
+  `preset=None`, sent no handshake, and the real Overview card and footer
+  functions returned "Discord ready - Nothing shared".
 - Inno Setup 7.1.1 compiled `installer\Custom Discord RPCs.iss` to
-  `dist\Custom-Discord-RPCs-Setup-1.0.1.exe` without errors.
+  `dist\Custom-Discord-RPCs-Setup-1.0.2.exe` without errors.
 
 ## What was NOT verified automatically
 
@@ -114,7 +120,7 @@ Do these before publishing, using `scripts/VERIFY_LIVE.md` and
   .venv\Scripts\python.exe -m PyInstaller --noconfirm --clean "Custom Discord RPCs.spec"
   signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f cert.pfx /p <password> "dist\Custom Discord RPCs\Custom Discord RPCs.exe"
   ISCC.exe "installer\Custom Discord RPCs.iss"
-  signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f cert.pfx /p <password> "dist\Custom-Discord-RPCs-Setup-1.0.1.exe"
+  signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f cert.pfx /p <password> "dist\Custom-Discord-RPCs-Setup-1.0.2.exe"
   ```
 
   Do not commit the certificate or password. Verify with
@@ -124,10 +130,10 @@ Do these before publishing, using `scripts/VERIFY_LIVE.md` and
 
 ## Release notes checklist
 
-- [ ] Version 1.0.1 everywhere (see top of this file).
+- [ ] Version 1.0.2 everywhere (see top of this file).
 - [ ] Test suite green on the release commit.
 - [ ] PyInstaller and Inno Setup builds done from that commit.
 - [ ] `--diag` all PASS on a machine with real Discord desktop.
 - [ ] `scripts/VERIFY_LIVE.md` signed off (at least Chrome and one clean VM).
 - [ ] SHA-256 hashes and the SmartScreen note in the release notes.
-- [ ] `CHANGELOG.md` has the 1.0.1 section.
+- [ ] `CHANGELOG.md` has the 1.0.2 section.

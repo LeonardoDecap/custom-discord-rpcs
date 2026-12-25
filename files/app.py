@@ -249,6 +249,9 @@ def home_summary(status: dict, presets: list[dict], now: float | None = None) ->
     elif discord_raw == "Connected":
         discord_answer, discord_fg = "Connected", SUCCESS
         discord_detail = "Discord is showing your Rich Presence."
+    elif discord_raw == "Ready":
+        discord_answer, discord_fg = "Ready", SUCCESS
+        discord_detail = "Discord is open and ready. Sharing starts when a preset matches."
     elif discord_raw == "Waiting for Discord":
         discord_answer, discord_fg = "Waiting for Discord", WARN
         discord_detail = "Open Discord desktop and sign in. This app connects by itself when Discord is ready."
@@ -396,7 +399,7 @@ def overview_content(status: dict, presets: list[dict], now: float | None = None
     else:
         headline = "Nothing shared right now"
         base = _friendly_idle_reason(reason)
-        if discord == "Connected":
+        if discord in ("Connected", "Ready"):
             detail = f"{base} Discord is connected and ready."
         elif discord in ("Waiting for Discord", "Reconnecting"):
             detail = f"{base} Discord is not connected yet. This app retries by itself."
@@ -408,7 +411,7 @@ def overview_content(status: dict, presets: list[dict], now: float | None = None
         live
         and not paused
         and summary["next_action"] == "edit"
-        and discord not in ("Connected", "Waiting for Discord", "Reconnecting")
+        and discord not in ("Connected", "Ready", "Waiting for Discord", "Reconnecting")
     ):
         hint = (
             "Discord is not connected yet. Open Discord desktop and sign in. "
@@ -527,7 +530,7 @@ def overview_dashboard(status: dict, presets: list[dict], now: float | None = No
         activity = {
             "mode": "empty",
             "name": "No active presence",
-            "badge": "Idle" if discord_raw == "Connected" else "Nothing shared",
+            "badge": "Idle" if discord_raw in ("Connected", "Ready") else "Nothing shared",
             "tone": "muted",
             "details": "",
             "state": "",
@@ -556,7 +559,13 @@ def overview_dashboard(status: dict, presets: list[dict], now: float | None = No
     elif discord_raw == "Connected":
         discord_card = {
             "value": "Connected",
-            "detail": "Discord is receiving Rich Presence.",
+            "detail": "Discord is receiving Rich Presence." if active else "Discord is open and ready. Sharing starts when a preset matches.",
+            "tone": "success",
+        }
+    elif discord_raw == "Ready":
+        discord_card = {
+            "value": "Ready",
+            "detail": "Discord is open and ready. Sharing starts when a preset matches.",
             "tone": "success",
         }
     elif discord_raw == "Waiting for Discord":
@@ -668,6 +677,8 @@ def live_bar_content(status: dict, now: float | None = None) -> tuple[str, str]:
         return "Paused  \u00b7  Presence cleared", WARN
     if discord == "Connected":
         state, fg = "Connected", SUCCESS if active else MUTED
+    elif discord == "Ready":
+        state, fg = "Discord ready", SUCCESS if active else MUTED
     elif discord == "Waiting for Discord":
         state, fg = "Waiting for Discord", WARN
     elif discord == "Reconnecting":

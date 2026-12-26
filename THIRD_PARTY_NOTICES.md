@@ -78,8 +78,8 @@ texts ship unchanged inside the wheel.
 ## App icon and preset artwork
 
 `files/assets/icon*.png`, `files/assets/icon.ico`, and
-`files/extension/icon*.png` are the Orbit app icon, original artwork made for
-this project.
+`files/extension/icon*.png` are the Orbit app icon (used for the window, tray,
+extension, and shortcut), original artwork made for this project.
 
 `files/assets/artwork/` contains copies of Fortnite, Lyre, and Roblox artwork
 supplied by the project owner. `files/assets/artwork/ui/` contains 25 small UI

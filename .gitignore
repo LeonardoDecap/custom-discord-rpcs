@@ -10,5 +10,8 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 
-# Logs
+# Logs and local diagnostics
 *.log
+logs/
+*.corrupt-*
+diag-report.txt

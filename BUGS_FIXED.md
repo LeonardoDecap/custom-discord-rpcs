@@ -1,6 +1,7 @@
-# Bugs fixed during the 1.0.0 hardening work
+# Bugs fixed
 
-Bugs found beyond the planned task list, with the fix and the regression test.
+Bugs found during the 1.0.0 hardening work and later, with the fix and the
+regression test.
 
 ## 1. Discord IPC was never found on Python 3.13 / Windows 11
 
@@ -234,9 +235,8 @@ start the compiled app.
 working directory, uses the exe icon (index 0), and has the description
 "Custom Discord Rich Presence Manager". Arguments stay empty and the window
 style stays normal. No app code changed; `scripts\Create-Desktop-Shortcut.ps1`
-creates the same shortcut for a built exe. The original shortcut is saved as
-`Custom Discord RPCs.original.lnk.bak` in the Codex task folder
-`Documents\Codex\2026-12-25\task-audit-and-repair-desktop-shortcut\work\`.
+creates the same shortcut for a built exe. The original shortcut was saved as
+`Custom Discord RPCs.original.lnk.bak` before the fix.
 
 **Check:** the saved shortcut was read back with `WScript.Shell`: target,
 working directory, icon location, description, arguments, and window style

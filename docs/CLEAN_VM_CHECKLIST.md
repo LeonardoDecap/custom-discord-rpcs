@@ -66,7 +66,7 @@ SHA-256 and compare it with the release notes.
 
 | # | Step | Expected | Result |
 |---|---|---|---|
-| 32 | Install 0.1.0 test data (flat `settings.json` without `schema_version`, `presets.json` with `"version": 1`, a custom preset) into the data folder, then start 1.0.0 | App starts; custom preset is kept; `settings.json.v0.1.bak` and `presets.json.v1.bak` exist; `presets.json` now has `"version": 2`. | |
+| 32 | Install 0.1.0 test data (flat `settings.json` without `schema_version`, `presets.json` with `"version": 1`, a custom preset) into the data folder, then start 1.0.2 | App starts; custom preset is kept; `settings.json.v0.1.bak` and `presets.json.v1.bak` exist; `presets.json` now has `"version": 2`. | |
 
 ## Uninstall
 

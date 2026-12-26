@@ -15,6 +15,7 @@ from bridge import BrowserTabStore, LocalBridge
 from detection import TriggerResult, match_preset, validate_preset_for_detection
 from engine import Engine
 from presence import PresenceRuntime
+from status_agg import StatusAggregator
 
 log = applog.get_logger("runtime")
 DISCORD_LAUNCH_INTERVAL = 60.0
@@ -76,6 +77,7 @@ class RuntimeService:
         discord_launcher=None,
         presets: list[dict] | None = None,
         discord_probe=None,
+        status_aggregator=None,
     ):
         self.data_dir = Path(data_dir)
         self.pairing_key = pairing_key
@@ -112,6 +114,7 @@ class RuntimeService:
                 log.warning("Browser bridge unavailable on 127.0.0.1:%s: %s", port, type(exc).__name__)
         self.process_provider = process_provider or processes.running_process_names
         self._process_error = ""
+        self.aggregator = status_aggregator or StatusAggregator()
         self._status_lock = threading.Lock()
         self._status = {
             "discord": "Disconnected",
@@ -126,6 +129,12 @@ class RuntimeService:
             "tabs_count": 0,
             "bridge_error": self.bridge_error,
             "process_error": "",
+            "extension_last_seen": 0.0,
+            "extension_connected": False,
+            "discord_connected": False,
+            "bridge_ok": False,
+            "all_good": False,
+            "tray_tooltip": f"{self.aggregator.name} \u2014 starting",
             "live": False,
             "beta_ready": False,
         }
@@ -178,6 +187,11 @@ class RuntimeService:
                     timer_start=None,
                     browser_connected=False,
                     tabs_count=0,
+                    discord_connected=False,
+                    bridge_ok=False,
+                    extension_connected=False,
+                    all_good=False,
+                    tray_tooltip=f"{self.aggregator.name} \u2014 stopped",
                 )
 
     def _tick(self, now: float) -> None:
@@ -226,7 +240,55 @@ class RuntimeService:
                 live=True,
                 beta_ready=True,
             )
+        self._update_aggregate(now, bool(result.paused))
         self._maybe_launch_discord(now, result.preset is not None, bool(result.paused))
+
+    def _bridge_ok(self) -> bool:
+        """True when the loopback bridge is listening on this PC."""
+        return bool(
+            self.bridge is not None
+            and self.bridge.is_alive()
+            and self.port is not None
+            and not self.bridge_error
+        )
+
+    def _aggregate_state(self, now: float, discord_raw: str, client, paused: bool) -> dict:
+        """Read-only status for the green tray icon (no transition log)."""
+        return self.aggregator.evaluate(
+            now,
+            discord_connected=bool(client is not None and discord_raw == "Connected"),
+            bridge_ok=self._bridge_ok(),
+            extension_last_seen=self.tabs_store.last_seen(),
+            paused=paused,
+        )
+
+    @staticmethod
+    def _aggregate_fields(state: dict) -> dict:
+        return {
+            "extension_connected": state["extension"],
+            "discord_connected": state["discord"],
+            "bridge_ok": state["bridge"],
+            "all_good": state["all_good"],
+            "tray_tooltip": state["tooltip"],
+        }
+
+    def _update_aggregate(self, now: float, paused: bool) -> None:
+        """Recompute the tray status on the existing worker tick.
+
+        No extra thread or timer is used. Transitions are logged at debug level
+        only by the aggregator.
+        """
+        state, _changed = self.aggregator.update(
+            now,
+            discord_connected=bool(self.runtime.client is not None and self.runtime.discord == "Connected"),
+            bridge_ok=self._bridge_ok(),
+            extension_last_seen=self.tabs_store.last_seen(),
+            paused=paused,
+        )
+        fields = self._aggregate_fields(state)
+        fields["extension_last_seen"] = float(self.tabs_store.last_seen())
+        with self._status_lock:
+            self._status.update(fields)
 
     def _maybe_launch_discord(self, now: float, active: bool, paused: bool) -> None:
         if not active or paused:
@@ -289,6 +351,8 @@ class RuntimeService:
             live=True,
             beta_ready=True,
         )
+        state = self._aggregate_state(time.time(), runtime.discord, runtime.client, bool(result.paused))
+        data.update(self._aggregate_fields(state))
 
     def set_presets(self, presets: list[dict]) -> None:
         with self._presets_lock:
@@ -413,4 +477,9 @@ class RuntimeService:
                 timer_start=None,
                 browser_connected=False,
                 tabs_count=0,
+                discord_connected=False,
+                bridge_ok=False,
+                extension_connected=False,
+                all_good=False,
+                tray_tooltip=f"{self.aggregator.name} \u2014 stopped",
             )

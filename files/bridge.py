@@ -14,7 +14,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import applog
-from paths import APP_NAME, BRIDGE_TIMEOUT_SECONDS, VERSION
+from paths import APP_NAME, BRIDGE_TIMEOUT_SECONDS, EXTENSION_TIMEOUT_SECONDS, VERSION
 
 log = applog.get_logger("bridge")
 KEY_HEADER = "X-CustomRPC-Key"
@@ -30,17 +30,38 @@ class BrowserTabStore:
         self._lock = threading.Lock()
         self._tabs: list[dict] = []
         self._updated_at = 0.0
+        self._last_seen = 0.0
 
     def update(self, tabs: list[dict], now: float | None = None) -> None:
         stamp = time.time() if now is None else float(now)
         with self._lock:
             self._tabs = list(tabs)
             self._updated_at = stamp
+            self._last_seen = stamp
+
+    def touch(self, now: float | None = None) -> None:
+        """Record an authenticated extension message (heartbeat ping) without changing tabs."""
+        stamp = time.time() if now is None else float(now)
+        with self._lock:
+            self._last_seen = stamp
+
+    def last_seen(self) -> float:
+        with self._lock:
+            return self._last_seen
+
+    def extension_connected(self, now: float | None = None, timeout: float | None = None) -> bool:
+        """True when the extension sent an authenticated message within ``timeout`` seconds."""
+        stamp = time.time() if now is None else float(now)
+        limit = EXTENSION_TIMEOUT_SECONDS if timeout is None else float(timeout)
+        with self._lock:
+            last = self._last_seen
+        return last > 0.0 and 0.0 <= stamp - last < limit
 
     def clear(self) -> None:
         with self._lock:
             self._tabs = []
             self._updated_at = 0.0
+            self._last_seen = 0.0
 
     def snapshot(self, now: float | None = None):
         stamp = time.time() if now is None else float(now)
@@ -148,6 +169,7 @@ class _BridgeHandler(BaseHTTPRequestHandler):
             if not isinstance(payload, dict):
                 self.send_error(400)
                 return
+            self.server.tab_store.touch()
             self._send_json(
                 200,
                 {"ok": True, "service": APP_NAME, "version": VERSION},

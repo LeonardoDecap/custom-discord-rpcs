@@ -1,13 +1,20 @@
 // Optional local browser helper for Custom Discord RPCs.
 // Reads open http/https tab URLs and titles in memory only, then sends them
 // to the local app at 127.0.0.1:18766. It never stores URLs in extension storage.
+// A small alarm pings the local bridge every 60 s as a heartbeat. The app shows
+// the green tray icon only while authenticated extension messages keep arriving.
 const PORT = 18766;
 const endpoint = `http://127.0.0.1:${PORT}/activity`;
+const pingEndpoint = `http://127.0.0.1:${PORT}/ping`;
+const SYNC_ALARM = 'sync';
+const HEARTBEAT_ALARM = 'heartbeat';
+const NO_KEY = 'Paste the pairing key from the app first.';
+const NOT_REACHABLE = 'Local app not reachable. Is Custom Discord RPCs open?';
 
 let queue = Promise.resolve();
 let last = {
   connected: false,
-  error: 'Paste the pairing key from the app first.',
+  error: NO_KEY,
   tabs: 0,
   time: 0,
 };
@@ -55,6 +62,18 @@ async function postTabs(key, tabs) {
   }
 }
 
+async function ping(key) {
+  const response = await fetch(pingEndpoint, {
+    method: 'POST',
+    headers: requestHeaders(key),
+    body: '{}',
+    signal: AbortSignal.timeout(4000),
+  });
+  if (!response.ok) {
+    throw new Error(`Local app returned HTTP ${response.status}`);
+  }
+}
+
 async function setBadge(text, color) {
   try {
     await chrome.action.setBadgeText({ text });
@@ -64,42 +83,69 @@ async function setBadge(text, color) {
   }
 }
 
+function enqueue(task) {
+  const next = queue.catch(() => {}).then(task);
+  queue = next;
+  return next;
+}
+
 function sync() {
-  const task = queue.catch(() => {}).then(async () => {
+  return enqueue(async () => {
     const key = await getKey();
     if (!key) {
-      last = {
-        connected: false,
-        error: 'Paste the pairing key from the app first.',
-        tabs: 0,
-        time: Date.now(),
-      };
-      await setBadge('!', '#a85420');
+      last = { connected: false, error: NO_KEY, tabs: 0, time: Date.now() };
+      await setBadge('', '#000000');
       return last;
     }
     try {
       const tabs = await collectTabs();
       await postTabs(key, tabs);
-      last = {
-        connected: true,
-        error: '',
-        tabs: tabs.length,
-        time: Date.now(),
-      };
+      last = { connected: true, error: '', tabs: tabs.length, time: Date.now() };
       await setBadge('ON', '#20804a');
     } catch (error) {
       last = {
         connected: false,
-        error: String(error?.message || 'Local app not reachable. Is Custom Discord RPCs open?'),
+        error: String(error?.message || NOT_REACHABLE),
         tabs: 0,
         time: Date.now(),
       };
-      await setBadge('!', '#a85420');
+      await setBadge('', '#000000');
     }
     return last;
   });
-  queue = task;
-  return task;
+}
+
+function heartbeat() {
+  return enqueue(async () => {
+    const key = await getKey();
+    if (!key) {
+      last = { connected: false, error: NO_KEY, tabs: 0, time: Date.now() };
+      await setBadge('', '#000000');
+      return last;
+    }
+    try {
+      await ping(key);
+      if (last.connected) {
+        last = { ...last, connected: true, error: '', time: Date.now() };
+        await setBadge('ON', '#20804a');
+        return last;
+      }
+      // The app came back after being closed: send the tabs again right away.
+      const tabs = await collectTabs();
+      await postTabs(key, tabs);
+      last = { connected: true, error: '', tabs: tabs.length, time: Date.now() };
+      await setBadge('ON', '#20804a');
+    } catch (error) {
+      last = {
+        connected: false,
+        error: String(error?.message || NOT_REACHABLE),
+        tabs: 0,
+        time: Date.now(),
+      };
+      await setBadge('', '#000000');
+    }
+    return last;
+  });
 }
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
@@ -135,14 +181,16 @@ function refresh() {
 }
 
 function init() {
-  chrome.alarms.create('heartbeat', { periodInMinutes: 0.5 });
+  chrome.alarms.create(SYNC_ALARM, { periodInMinutes: 0.5 });
+  chrome.alarms.create(HEARTBEAT_ALARM, { periodInMinutes: 1 });
   refresh();
 }
 
 chrome.runtime.onInstalled.addListener(init);
 chrome.runtime.onStartup.addListener(init);
 chrome.alarms.onAlarm.addListener(alarm => {
-  if (alarm.name === 'heartbeat') refresh();
+  if (alarm.name === HEARTBEAT_ALARM) heartbeat().catch(() => {});
+  else if (alarm.name === SYNC_ALARM) refresh();
 });
 chrome.tabs.onUpdated.addListener((id, change) => {
   if (change.url || change.title || change.status === 'complete') refresh();

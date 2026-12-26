@@ -104,17 +104,23 @@ else:
           - "menu": right click on the icon
         """
 
-        def __init__(self, icon_path: str | Path | None = None, tooltip: str = "Custom Discord RPCs"):
+        def __init__(self, icon_path: str | Path | None = None, tooltip: str = "Custom Discord RPCs",
+                     ready_icon_path: str | Path | None = None):
             self._events: deque[tuple[str, int, int]] = deque()
             self._lock = threading.Lock()
             self._hwnd = None
             self._hicon = None
+            self._normal_hicon = None
+            self._ready_hicon = None
             self._icon_owned = False
+            self._ready_owned = False
+            self._ready = False
             self._added = False
             self._stopped = False
             self._add_failure_logged = False
             self._tooltip = str(tooltip)[:127]
             self._icon_path = str(icon_path) if icon_path else None
+            self._ready_icon_path = str(ready_icon_path) if ready_icon_path else None
             self._class_name = f"CustomDiscordRpcTray_{os.getpid()}_{id(self)}"
 
             self._user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -221,7 +227,38 @@ else:
                 self._icon_owned = False
             if not handle:
                 raise ctypes.WinError(ctypes.get_last_error())
+            self._normal_hicon = handle
             self._hicon = handle
+            if self._ready_icon_path:
+                ready = self._user32.LoadImageW(
+                    None, self._ready_icon_path, IMAGE_ICON, cx, cy, LR_LOADFROMFILE
+                )
+                if ready:
+                    self._ready_hicon = ready
+                    self._ready_owned = True
+
+        @property
+        def ready(self) -> bool:
+            return self._ready
+
+        def set_ready(self, ready: bool) -> bool:
+            """Switch between the normal and green icon.
+
+            Calls the shell only when the state changes, so repeated ticks or
+            heartbeats do not touch the tray icon. Returns the active state.
+            """
+            ready = bool(ready) and self._ready_hicon is not None
+            if self._stopped or ready == self._ready:
+                return self._ready
+            self._ready = ready
+            self._hicon = self._ready_hicon if ready else self._normal_hicon
+            if self._added and self._hwnd and self._hicon:
+                try:
+                    nid = self._make_nid(NIF_ICON)
+                    self._shell32.Shell_NotifyIconW(NIM_MODIFY, ctypes.byref(nid))
+                except Exception:
+                    pass
+            return self._ready
 
         # ---------- icon ----------
 
@@ -310,13 +347,21 @@ else:
                 except Exception:
                     pass
                 self._hwnd = None
-            if self._hicon and self._icon_owned:
-                try:
-                    self._user32.DestroyIcon(self._hicon)
-                except Exception:
-                    pass
+            for handle, owned in (
+                (self._normal_hicon, self._icon_owned),
+                (self._ready_hicon, self._ready_owned),
+            ):
+                if handle and owned:
+                    try:
+                        self._user32.DestroyIcon(handle)
+                    except Exception:
+                        pass
             self._hicon = None
+            self._normal_hicon = None
+            self._ready_hicon = None
             self._icon_owned = False
+            self._ready_owned = False
+            self._ready = False
             try:
                 self._user32.UnregisterClassW(self._class_name, self._hinstance)
             except Exception:

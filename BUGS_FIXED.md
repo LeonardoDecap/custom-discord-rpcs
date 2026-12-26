@@ -220,3 +220,25 @@ like an open Discord. `Ready` with an active preset shows `Connecting`.
 `RuntimeService` worker reported `discord=Ready`, `preset=None`, zero
 handshakes, and the real Overview card and footer functions returned
 "Discord ready".
+
+# Fixed after the 1.0.2 release (Desktop shortcut)
+
+## 13. Desktop shortcut started the dev launcher, not the compiled app
+
+**Symptom:** the desktop shortcut `Custom Discord RPCs.lnk` opened `Run.vbs`
+in the source checkout. It depended on the dev Python environment and did not
+start the compiled app.
+
+**Fix:** the shortcut now targets
+`dist\Custom Discord RPCs\Custom Discord RPCs.exe`, uses that folder as its
+working directory, uses the exe icon (index 0), and has the description
+"Custom Discord Rich Presence Manager". Arguments stay empty and the window
+style stays normal. No app code changed; `scripts\Create-Desktop-Shortcut.ps1`
+creates the same shortcut for a built exe. The original shortcut is saved as
+`Custom Discord RPCs.original.lnk.bak` in the Codex task folder
+`Documents\Codex\2026-12-25\task-audit-and-repair-desktop-shortcut\work\`.
+
+**Check:** the saved shortcut was read back with `WScript.Shell`: target,
+working directory, icon location, description, arguments, and window style
+all match. The icon was compared with the exe icon at 16 and 32 pixels. The
+shortcut itself was not launched during the check.

@@ -13,11 +13,12 @@ Result tracking:
 | Unpacked MV3 extension (Chrome) | | | | |
 | Unpacked MV3 extension (Edge) | | | | |
 | Unpacked MV3 extension (Brave) | | | | |
+| Tray status icon and updates | | | | |
 | Clean Windows VM install | | | | |
 
 ## 0. Prepare
 
-1. Install the build: run `Custom-Discord-RPCs-Setup-1.0.2.exe` (or, for a dev
+1. Install the build: run `Custom-Discord-RPCs-Setup-1.1.0.exe` (or, for a dev
    checkout, run `Setup.bat` once, then `Run.vbs`).
 2. Confirm the app opens to **Overview** and the status bar shows Discord state.
 3. Open **Settings > Advanced** and confirm the **Open logs folder** button
@@ -89,19 +90,50 @@ Repeat for each browser you support.
 7. Close the tab. Expected: the website match clears within the bridge timeout
    (75 s) or immediately on the next update.
 8. In the popup click **Clear**, then try a bad key (`0000`).
-   Expected: badge `!`, error text, and `app.log` shows a 403 rejection with
-   no key value.
+   Expected: no badge on the toolbar icon (empty, not `!`), error text in the
+   popup, and `app.log` shows a 403 rejection with no key value.
 9. Check `app.log`: no key, no tab URL, no tab title anywhere.
+10. The extension never updates itself. After you install a new app build,
+    click **Reload** on the extension card in the extensions page. Expected:
+    the badge shows `ON` again and the saved pairing key is still there.
 
 Record: browser version, pass/fail per step.
 
-## 3. Clean Windows VM install
+## 3. Tray status icon and updates
+
+1. With Discord desktop open, the app open, and the extension paired, look at
+   the tray icon. Expected: green version of the app icon. Hover it: tooltip
+   `Custom Discord RPCs — everything connected`.
+2. Close the browser (or unpair the extension). Expected: the icon stays green
+   for about 3 minutes, then returns to the normal app icon. No notification,
+   no warning badge. Tooltip: `waiting for extension`.
+3. Close Discord. Expected: the icon returns to the normal app icon right away
+   and the tooltip names Discord. Restart Discord: the icon turns green again
+   when Discord reconnects and the extension heartbeats.
+4. Open **Settings > Updates**. Expected: only if a newer release exists, the
+   status shows `Version X is available` with **Update now**, and the tray
+   shows one notification. Without clicking, confirm nothing downloads (no
+   `CustomDiscordRPCs-update-*` folder in `%TEMP%`).
+5. Click **Check for updates**. Expected: `Checking...`, then the result. In
+   `app.log` (debug level) there is at most one update check per 24 hours for
+   automatic checks.
+6. Turn **Check for updates automatically** off and **Save Settings**. Restart
+   the app and confirm the check does not run.
+7. Optional, when a newer release exists: click **Update now**. Expected: the
+   app closes cleanly (activity clears from Discord), the Setup wizard opens,
+   and the new version starts. Nothing restarts while a preset is active
+   without the click.
+
+Record: pass/fail per step, and the `app.log` lines for update checks
+(debug level).
+
+## 4. Clean Windows VM install
 
 Follow `docs/CLEAN_VM_CHECKLIST.md` on a fresh Windows 10/11 x64 virtual
 machine with no Python installed. Record pass/fail and screenshots of any
 failure.
 
-## 4. Signing and SmartScreen
+## 5. Signing and SmartScreen
 
 1. On a downloaded copy (not a local build), confirm the expected SmartScreen
    prompt for an unsigned build: "Windows protected your PC" > **More info** >

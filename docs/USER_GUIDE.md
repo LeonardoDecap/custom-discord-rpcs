@@ -14,16 +14,18 @@
 - **Settings:** **General** (launch on Windows sign-in, start minimized to
   tray, close button minimizes to tray, notify when a preset activates),
   **Discord** (reconnect automatically, open Discord when it is not running),
-  **Appearance** (Dark / Light / System), and **Advanced** (config location,
+  **Appearance** (Dark / Light / System), **Advanced** (config location,
   data folder with **Open folder**, logs folder with **Open logs folder**,
   browser helper status with **Open Browser Helper**, **Reset all settings**,
-  **Uninstall app**).
+  **Uninstall app**), and **Updates** (automatic update checks, update
+  status, **Check for updates**, **Update now**).
 - **Footer:** a live status pill (for example `Discord connected · Sharing
   Fortnite`), **Pause / Resume**, and **Quit**. Pause clears presence and keeps
   timers; Resume reconnects with the same timer. Quit clears presence, stops
   the worker and bridge, and exits.
 - **Tray:** left-click restores the window; right-click gives Open,
-  Pause/Resume, and Quit.
+  Pause/Resume, and Quit. The tray icon turns green when everything is
+  connected; see [Tray status icon and updates](#tray-status-icon-and-updates).
 - **Keyboard and mouse:** `Tab` / `Shift+Tab` move focus, `Enter` or `Space`
   activates the focused control, `Enter` in a preset field saves, `Esc`
   closes a dialog. The mouse wheel scrolls long pages. The window opens
@@ -44,6 +46,27 @@
 - Custom presets need a Discord Application ID with artwork. The **Connect
   Rich Presence** dialog (`?` in the left rail) explains the four one-time
   steps and opens the Discord Developer Portal.
+
+## Tray status icon and updates
+
+- The tray icon turns green only when all three are true: Discord IPC is
+  connected, the local bridge is running, and the browser extension sent a
+  message in the last 3 minutes. The extension pings the app once a minute, so
+  the icon stays green while the browser is open.
+- When anything drops, the icon goes back to the normal app icon. There is no
+  red or yellow icon, no warning badge, and no notification for these
+  switches. Hover the tray icon to see the detail, for example
+  `Custom Discord RPCs — waiting for Discord / extension` or
+  `Custom Discord RPCs — everything connected`.
+- **Settings > Updates** checks GitHub Releases once at startup and then at
+  most once every 24 hours. You can turn this off, or click **Check for
+  updates** to check right away.
+- When a newer version exists, a tray notification appears and Settings shows
+  the new version with **Update now**. Nothing downloads or installs until you
+  click **Update now**. The app then downloads the installer from this
+  project's GitHub release, closes cleanly, and starts the installer.
+- The browser extension is not updated by the app. Reload it by hand after an
+  app update (see [BROWSER_HELPER.md](BROWSER_HELPER.md)).
 
 ## Reset and uninstall
 

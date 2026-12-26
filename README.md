@@ -32,6 +32,14 @@ Website detection is optional and needs the browser helper extension for
 Chrome, Edge, or Brave. Setup steps are in
 [docs/BROWSER_HELPER.md](docs/BROWSER_HELPER.md).
 
+The tray icon turns green when Discord, the browser helper, and the extension
+are all connected. It stays the normal icon otherwise.
+
+The app checks GitHub for a new version once a day and shows it in **Settings
+> Updates**. Nothing installs until you click **Update now**. The unpacked
+browser extension does not update itself: reload it in `chrome://extensions`
+after an app update.
+
 ## Links
 
 - [Changelog](CHANGELOG.md) - what changed in each release.

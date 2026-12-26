@@ -4,6 +4,46 @@ All notable changes to Custom Discord RPCs are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning.
 
+## [1.1.0] - 2026-12-26
+
+A green tray icon when everything is connected, and an update checker that asks
+before it does anything.
+
+### Added
+- Green tray status icon: the tray icon turns green only when Discord IPC is
+  connected, the local bridge is running, and the browser extension sent an
+  authenticated message in the last 3 minutes. When any of the three drops, the
+  icon goes back to the normal app icon. No warning badge and no notification on
+  a flip. The tooltip names what is missing, for example "waiting for Discord /
+  extension", or says "everything connected". The green icon is built from the
+  existing app icon with Pillow at startup: its brightness is mapped to a green
+  gradient and the alpha channel is kept.
+- Browser helper heartbeat: the extension pings the bridge once a minute
+  (`/ping`) so the app can tell the extension is still there without a tab
+  change. The ping does not change the open-tab list.
+- Update checker in **Settings > Updates**: asks the GitHub Releases API once at
+  startup and then at most once every 24 hours. The last check time is stored in
+  `settings.json`, so restarts do not repeat the request. Only a strictly newer
+  version is offered (semver compare; drafts and prereleases are ignored).
+- **Check for updates** button and an **Update status** line in Settings.
+- When an update exists, the tray shows a notification and Settings shows the
+  new version with an **Update now** button. **Update now** downloads the
+  `Custom-Discord-RPCs-Setup-<version>.exe` asset from this repository's GitHub
+  release only (HTTPS, exact file name, size and SHA-256 when GitHub publishes
+  one), closes the app cleanly, and starts the installer. Update failures leave
+  the app running and are logged at debug level.
+- **Check for updates automatically** setting, on by default.
+
+### Changed
+- The browser helper no longer shows the orange `!` badge when the app is
+  unreachable or the key is missing. The badge is empty then and `ON` while
+  connected.
+- Version 1.1.0 (app, extension manifest, file version resource, installer).
+
+### Notes
+- The unpacked browser extension does not update itself. Reload it in
+  `chrome://extensions` after an app update.
+
 ## [1.0.2] - 2026-12-25
 
 Fixes the false "Discord not connected" report while Discord desktop is open.

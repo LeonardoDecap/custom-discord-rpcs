@@ -8,8 +8,8 @@ Start with the [main README](../README.md) if you just want to install the app.
   detection.
 - [Troubleshooting](TROUBLESHOOTING.md) - `--diag`, common fixes, and
   command-line options.
-- [How it works](INTERNALS.md) - Discord connection, bridge security, data
-  files, logs, and recovery.
+- [How it works](INTERNALS.md) - Discord connection, bridge security, tray
+  status icon, update checks, data files, logs, and recovery.
 - [Verification](VERIFICATION.md) - what is tested and what still needs a
   manual check.
 - [Development](DEVELOPMENT.md) - dev setup, tests, and project layout.

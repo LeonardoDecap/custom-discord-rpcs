@@ -28,9 +28,11 @@ Requirements: 64-bit Python 3.13 with Tkinter (python.org installer).
   (logging, redaction, crash hooks), `storage.py` (config, migration,
   recovery), `runtime.py` (worker), `presence.py` (Discord IPC), `bridge.py`
   (loopback bridge), `detection.py` (matching), `engine.py` (priority/timers),
-  `tray.py`, `startup.py`, `windowing.py`, `diag.py`, `ui_*.py`, `aurora.py`,
-  `paths.py`, `processes.py`; `assets\`, `defaults\`, `extension\`,
-  `dependencies\`, `scripts\`.
+  `tray.py`, `status_agg.py` (tray status), `status_icon.py` (green icon),
+  `updater.py` (release check and installer download), `startup.py`,
+  `windowing.py`, `diag.py`, `ui_*.py`, `aurora.py`, `paths.py`,
+  `processes.py`; `assets\`, `defaults\`, `extension\`, `dependencies\`,
+  `scripts\`.
 - `tests\` - unittest suite (`support.py` adds `files\` to `sys.path`).
 - `installer\` - Inno Setup script. `packaging\` - Windows version resource.
 - `scripts\` - `VERIFY_LIVE.md`, `Create-Desktop-Shortcut.ps1`.

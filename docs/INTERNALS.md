@@ -47,12 +47,63 @@ helper extension posts open tab URLs and titles to a small HTTP bridge on
   `Authorization` / `Cookie` / `X-CustomRPC-Key` headers, and key/value secrets
   before a line reaches the file, including tracebacks.
 
+## Tray status icon
+
+- Three signals are combined on the existing worker tick (0.25 s): Discord IPC
+  connected, bridge running, and the last authenticated extension message (tab
+  update or `/ping` heartbeat) less than 180 s ago
+  (`paths.EXTENSION_TIMEOUT_SECONDS`).
+- All three true: the tray icon switches to a green version of the app icon.
+  Anything missing: the normal app icon. There is no other icon color, badge,
+  or notification for these changes.
+- The green icon is built at startup in a temp folder. `status_icon.py` maps
+  the brightness of `files/assets/icon.ico` to a green gradient
+  (`(6, 92, 46)` to `(186, 255, 210)`) and keeps the alpha channel, then saves
+  a multi-size `.ico`. The temp folder is removed on quit.
+- The window's existing status poll calls `TrayIcon.set_ready()` only when the
+  combined state flips, and `set_ready()` sends `NIM_MODIFY` once per change.
+  `status_agg.py` logs transitions at debug level only. No new threads, timers,
+  or polling loops are added.
+- The extension sends `/ping` once a minute with the pairing key. An
+  authenticated ping updates the "last seen" time but not the tab list.
+
+## Update checks
+
+- `updater.py` asks
+  `https://api.github.com/repos/LeonardoDecap/custom-discord-rpcs/releases/latest`
+  once at startup (about 1.5 s after the window opens) and then at most once
+  every 24 hours. The repo and URL are hardcoded.
+- The last check time is saved as `last_update_check` in `settings.json`. While
+  a recent timestamp is stored, restarts wait for the rest of the 24 hours
+  instead of asking again. **Settings > Updates** has **Check for updates** for
+  a manual check, and **Check for updates automatically** (on by default) to
+  turn checks off.
+- A release is offered only when its tag is valid semver and strictly newer
+  than `paths.VERSION`. Drafts and prereleases are ignored.
+- The offered installer must be the release asset
+  `Custom-Discord-RPCs-Setup-<version>.exe` with an HTTPS
+  `github.com/<repo>/releases/download/<tag>/<asset>` URL. Nothing is downloaded
+  or installed until the user clicks **Update now**.
+- **Update now** downloads into a temp folder in a background thread, allows
+  only the release hosts (`github.com`, `objects.githubusercontent.com`,
+  `release-assets.githubusercontent.com`) after redirects, and checks the
+  maximum size (200 MB), the release asset size, and the SHA-256 `digest` when
+  GitHub publishes one. Then the app saves settings, disconnects Discord
+  cleanly, and starts the installer.
+- Network errors, rate limits, bad responses, and failed downloads are logged
+  at debug level and never raise into the window. The app tries again on the
+  next cycle.
+- Headless modes (`--diag`, `--smoke-quit-ms`, `--ui-probe`) skip update checks
+  so tests never touch the network.
+
 ## Data files
 
 User data lives in `%LOCALAPPDATA%\Custom Discord RPCs`:
 
 - `presets.json` - your presets (schema version 2).
-- `settings.json` - written when you click **Save Settings** (schema version 2).
+- `settings.json` - written when you click **Save Settings** and after an update
+  check (to store `last_update_check`; schema version 2). It holds the
+  `check_for_updates` toggle (default on).
 - `pairing.key` - the per-install secret for the browser helper.
 - `logs\app.log` - rotating log: 1 MB, three backups, timestamps, levels, and
   module names.

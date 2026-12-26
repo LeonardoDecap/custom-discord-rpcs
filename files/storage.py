@@ -181,6 +181,8 @@ DEFAULT_SETTINGS = {
     "notify_on_activate": False,
     "auto_reconnect": True,
     "launch_discord": False,
+    "check_for_updates": True,
+    "last_update_check": 0,
     "theme": "dark",
 }
 BOOL_SETTINGS = (
@@ -190,8 +192,20 @@ BOOL_SETTINGS = (
     "notify_on_activate",
     "auto_reconnect",
     "launch_discord",
+    "check_for_updates",
 )
 THEMES = ("dark", "light", "system")
+
+
+def _clean_timestamp(value) -> int:
+    """Return a non-negative whole-seconds timestamp, or 0 when unusable."""
+    try:
+        stamp = float(value)
+    except (TypeError, ValueError):
+        return 0
+    if stamp != stamp or stamp in (float("inf"), float("-inf")) or stamp < 0:
+        return 0
+    return int(stamp)
 
 
 def normalize_settings(settings: dict) -> dict:
@@ -199,6 +213,7 @@ def normalize_settings(settings: dict) -> dict:
     cleaned = {"schema_version": SETTINGS_SCHEMA_VERSION}
     for key in BOOL_SETTINGS:
         cleaned[key] = bool(settings.get(key, DEFAULT_SETTINGS[key]))
+    cleaned["last_update_check"] = _clean_timestamp(settings.get("last_update_check", 0))
     theme = str(settings.get("theme", DEFAULT_SETTINGS["theme"]) or "dark").strip().lower()
     cleaned["theme"] = theme if theme in THEMES else "dark"
     return cleaned

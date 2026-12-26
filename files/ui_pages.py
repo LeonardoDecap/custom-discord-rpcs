@@ -11,6 +11,7 @@ import os
 import time
 from pathlib import Path
 
+import updater
 from aurora import Scene, ellipsis, fade, measure, rgba, tokens, wrap_count
 from ui_kit import (art_path, badge, button, card, click_hint, divider, draw_art, focus_ring, glass, icon_button,
                     is_light, pill, preset_art_variant, switch, trigger_icon, tw)
@@ -1393,6 +1394,7 @@ SETTINGS_CATEGORIES = (
     ("discord", "Discord", "Connection and reconnects", "activity", "DISCORD CONNECTION", "How the worker joins Discord"),
     ("appearance", "Appearance", "Theme and contrast", "palette", "APPEARANCE", "Stored locally in settings.json"),
     ("advanced", "Advanced", "Config file and helper", "flask", "ADVANCED", "Local data folder and browser helper"),
+    ("updates", "Updates", "Version and installer", "info", "UPDATES", "Stays in your control"),
 )
 
 SETTINGS_SECTIONS = {
@@ -1426,6 +1428,7 @@ CATEGORY_SECTIONS = {
     "discord": ("discord",),
     "appearance": ("appearance",),
     "advanced": ("storage", "helper"),
+    "updates": ("updates",),
 }
 THEME_OPTIONS = (("dark", "Dark", "half"), ("light", "Light", "spark"), ("system", "System", "monitor"))
 
@@ -1566,6 +1569,66 @@ def _settings_section(scene, app, sec_key: str, x: float, y: float, w: float, pa
     desc_col = t["mut"]
     title_col = t["txt"]
     sep_col = rgba((255, 255, 255), 0.055) if not light else rgba((24, 32, 64), 0.07)
+
+    if sec_key == "updates":
+        view = getattr(app, "update_state", None) or {}
+        state_text, tone, show_update = updater.update_status_view(view)
+        state_col = {
+            "success": t["green"],
+            "warn": t["amber"],
+            "accent": t["en2"] if not light else "#4a30c4",
+            "muted": t["dim"],
+        }.get(tone, t["mut"])
+        key, title, desc = (
+            "check_for_updates",
+            "Check for updates automatically",
+            "One small request to GitHub at startup and once every 24 hours. Nothing downloads or installs without your click.",
+        )
+        lines = wrap_count(desc, 11.5, "regular", max(120, iw - 110))
+        row_h = max(54, 12 + 18 + 3 + lines * 16 + 12)
+        box_h = 58
+        btn_h = 38
+        sec_h = 16 + label_col_h + 10 + row_h + 14 + box_h + 12 + btn_h + 14
+        _panel(scene, app, x, y, w, sec_h, tone="settings")
+        _section_header(scene, app, ix, y + 16, iw, "Updates", "Nothing installs without you.")
+        ry = y + 16 + label_col_h + 10
+        on = bool(draft.get(key))
+        hid = f"set:{key}"
+        hovered = app.hover == hid
+        if hovered:
+            scene.rect(ix - 8, ry + 1, iw + 16, row_h - 2, r=10,
+                       fill=rgba((255, 255, 255), 0.035) if not light else rgba((24, 32, 64), 0.035))
+        ty = ry + max(8.0, (row_h - (18 + 3 + lines * 16)) / 2.0)
+        scene.text(ix, ty, title, 13, "semibold", title_col)
+        scene.rich(ix, ty + 19, max(120, iw - 110), [(desc, "regular", desc_col)], size=11.5, line_h=16)
+        sw_w, sw_h, sw_k = 40, 23, 17
+        sx0 = ix + iw - sw_w - 2
+        sy0 = ry + (row_h - sw_h) / 2.0
+        switch(scene, app, sx0, sy0, on, w=sw_w, h=sw_h, knob=sw_k)
+        scene.hotspot(hid, ix - 8, ry, iw + 16, row_h, radius=10,
+                      tooltip=("Turn off " if on else "Turn on ") + title.lower(), focus=True)
+        focus_ring(scene, app, hid, ix - 8, ry, iw + 16, row_h, 10)
+        ry += row_h
+        scene.rect(ix, ry - 0.5, iw, 1, fill=sep_col)
+        sb_y = ry + 12
+        scene.rect(ix, sb_y, iw, box_h, r=12, fill=rgba((255, 255, 255), 0.025) if not light else rgba((24, 32, 64), 0.03),
+                   outline=rgba((255, 255, 255), 0.07) if not light else rgba((24, 32, 64), 0.09), ow=1.0)
+        scene.rect(ix + 16, sb_y + 25, 8, 8, r=4, fill=rgba(state_col), glow=fade(state_col, 0.55), glow_blur=8)
+        scene.text(ix + 34, sb_y + 12, "Update status", 13, "semibold", title_col)
+        scene.text(ix + 34, sb_y + 31, ellipsis(state_text, 11.5, "regular", max(80, iw - 34 - 24)), 11.5,
+                   "regular", state_col)
+        by = sb_y + box_h + 12
+        busy = str(view.get("status") or "") in ("checking", "downloading", "installing")
+        check_label = "Checking..." if busy else "Check for updates"
+        check_w = int(round(34 + 15 + 8 + tw(check_label, 12.5, "semibold")))
+        button(scene, app, "check-updates", ix, by, check_w, btn_h, check_label, icon="reset",
+               style="ghost", enabled=not busy, r=11, size=12.5, icon_size=14, glow=False)
+        if show_update and not busy:
+            up_label = "Update now"
+            up_w = int(round(34 + 15 + 8 + tw(up_label, 12.5, "semibold")))
+            button(scene, app, "update-now", ix + iw - up_w, by, up_w, btn_h, up_label, icon="spark",
+                   style="primary", r=11, size=12.5, icon_size=14)
+        return y + sec_h
 
     if sec_key in SETTINGS_SECTIONS:
         spec = SETTINGS_SECTIONS[sec_key]

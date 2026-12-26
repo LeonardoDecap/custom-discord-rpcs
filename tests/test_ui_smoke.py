@@ -173,6 +173,7 @@ class WindowSmokeTests(unittest.TestCase):
                 "reset_builtin_custom_kept", "reset_builtin_survivor_kept", "reset_builtin_toast",
                 "reset_settings_draft_defaults", "reset_builtin_idempotent",
                 "settings_renders", "settings_text", "settings_hotspots", "settings_logs_hotspot",
+                "settings_category_updates", "settings_update_toggle_draft", "settings_update_available_view",
                 "settings_discard_disabled_when_clean",
                 "settings_toggle", "settings_discard_enabled_when_dirty", "settings_unsaved_badge",
                 "settings_theme_draft", "settings_discard",

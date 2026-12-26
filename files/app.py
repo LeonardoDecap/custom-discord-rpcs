@@ -36,8 +36,10 @@ import applog
 import aurora
 import paths
 import startup
+import status_icon
 import storage
 import tray
+import updater
 import ui_dialogs
 import ui_pages
 import windowing
@@ -846,12 +848,30 @@ class App:
         self._tray = None
         self._tray_menu = None
         self._tray_menu_open = False
+        self._tray_good = None
+        self._tray_icon_dir = None
+        self._update_timer_after = None
+        self._bg_results: queue.Queue = queue.Queue()
+        self._update_check_inflight = False
+        self._update_download_inflight = False
+        self._update_notified = ""
 
         self.settings = storage.normalize_settings(settings)
         self.settings_draft = dict(self.settings)
         self.settings_category = "general"
         self.theme = aurora.resolve_theme(self.settings.get("theme", "dark"))
         self.t = aurora.tokens(self.theme)
+        self.update_state = {
+            "status": "idle",
+            "current": paths.VERSION,
+            "version": "",
+            "asset": "",
+            "url": "",
+            "size": 0,
+            "digest": "",
+            "error": "",
+            "last_check": float(self.settings.get("last_update_check") or 0),
+        }
         self._reconcile_startup()
 
         self.hover = None
@@ -909,6 +929,7 @@ class App:
         self._install_frame_hook()
         self._redraw_now()
         self._schedule_poll()
+        self._sync_update_timer()
         try:
             self.root.after(80, self._apply_dwm)
         except tk.TclError:
@@ -2276,6 +2297,7 @@ class App:
                 self.service.set_settings(cleaned)
             except Exception:
                 pass
+            self._sync_update_timer()
             new_theme = aurora.resolve_theme(cleaned.get("theme", "dark"))
             if new_theme != self.theme:
                 self.theme = new_theme
@@ -2290,6 +2312,12 @@ class App:
             else:
                 self.add_toast("success", "Settings saved", "Changes are active now.")
             self.request_redraw()
+            return
+        if action == "check-updates":
+            self.check_updates(manual=True)
+            return
+        if action == "update-now":
+            self.start_update_download()
             return
         if action == "open-folder":
             self._open_folder(self.data_dir)
@@ -2425,6 +2453,9 @@ class App:
         self._drain_unhandled()
         if self._quitting or self._closed:
             return
+        self._drain_background()
+        if self._quitting or self._closed:
+            return
         before_sig = self._status_signature()
         before_toasts = [(t.get("id"), t.get("expires")) for t in self.toasts]
         before_theme_setting = self.settings.get("theme", "dark")
@@ -2448,8 +2479,11 @@ class App:
 
         if self._tray is not None:
             try:
-                state = "paused" if paused else "running"
-                self._tray.set_tooltip(f"{paths.APP_NAME} - {state}")
+                good = bool(status.get("all_good"))
+                if good != self._tray_good:
+                    self._tray_good = good
+                    self._tray.set_ready(good)
+                self._tray.set_tooltip(str(status.get("tray_tooltip") or f"{paths.APP_NAME} - running"))
             except Exception:
                 pass
 
@@ -2474,20 +2508,221 @@ class App:
                 dlg.schedule_refresh()
         self._schedule_poll()
 
+    # ------------------------------------------------------------------ updates
+
+    def _sync_update_timer(self) -> None:
+        """Arm one shot Tk timer for the next daily update check (no polling loop)."""
+        if self._update_timer_after is not None:
+            try:
+                self.root.after_cancel(self._update_timer_after)
+            except Exception:
+                pass
+            self._update_timer_after = None
+        if self.headless or self._quitting or self._closed:
+            return
+        if not bool(self.settings.get("check_for_updates", True)):
+            return
+        if self._update_check_inflight:
+            return
+        now = time.time()
+        last = float(self.settings.get("last_update_check") or 0)
+        if updater.check_due(now, last, True):
+            wait = 1.5
+        else:
+            wait = max(1.5, (last + updater.CHECK_INTERVAL_SECONDS) - now)
+        delay_ms = int(min(wait * 1000.0, float(updater.CHECK_INTERVAL_SECONDS) * 1000.0))
+        try:
+            self._update_timer_after = self.root.after(max(1, delay_ms), self._auto_check_updates)
+        except tk.TclError:
+            self._update_timer_after = None
+
+    def _auto_check_updates(self) -> None:
+        self._update_timer_after = None
+        if self.headless or self._quitting or self._closed:
+            return
+        if not bool(self.settings.get("check_for_updates", True)):
+            return
+        if self._update_check_inflight:
+            return
+        now = time.time()
+        last = float(self.settings.get("last_update_check") or 0)
+        if updater.check_due(now, last, True):
+            self.check_updates(manual=False)
+        else:
+            self._sync_update_timer()
+
+    def check_updates(self, manual: bool = False) -> None:
+        """Check GitHub Releases in a short background thread. Never blocks the window."""
+        if self._quitting or self._closed or self._update_check_inflight:
+            return
+        self._update_check_inflight = True
+        self.update_state.update(status="checking", error="")
+        log.debug("Checking for updates (%s)", "manual" if manual else "automatic")
+        thread = threading.Thread(
+            target=self._update_check_worker, args=(bool(manual),), name="update-check", daemon=True
+        )
+        thread.start()
+        self.request_redraw()
+
+    def _update_check_worker(self, manual: bool) -> None:
+        result = None
+        error = ""
+        try:
+            result = updater.fetch_latest_release(paths.VERSION)
+        except Exception as exc:
+            error = str(exc)[:160] or type(exc).__name__
+            log.debug("Update check failed: %s: %s", type(exc).__name__, error)
+        self._bg_results.put(("update-check", {"manual": bool(manual), "result": result, "error": error}))
+
+    def _save_update_timestamp(self, now: float) -> None:
+        stamp = int(now)
+        self.settings["last_update_check"] = stamp
+        self.settings_draft["last_update_check"] = stamp
+        self.update_state["last_check"] = float(stamp)
+        try:
+            storage.save_settings(self.data_dir, self.settings)
+        except Exception as exc:
+            log.debug("Could not save the update check time: %s", type(exc).__name__)
+
+    def _handle_update_check(self, payload: dict) -> None:
+        self._update_check_inflight = False
+        manual = bool(payload.get("manual"))
+        self._save_update_timestamp(time.time())
+        result = payload.get("result") or {}
+        error = str(payload.get("error") or "")
+        if error or not isinstance(result, dict):
+            self.update_state.update(status="error", error="Could not check for updates. It will try again later.")
+            self._sync_update_timer()
+            self.request_redraw()
+            return
+        status = str(result.get("status") or "")
+        if status == "available":
+            version = str(result.get("version") or "")
+            self.update_state.update(
+                status="available",
+                version=version,
+                asset=str(result.get("asset") or ""),
+                url=str(result.get("url") or ""),
+                size=int(result.get("size") or 0),
+                digest=str(result.get("digest") or ""),
+                error="",
+            )
+            log.debug("Update available: %s", version)
+            if version and version != self._update_notified:
+                self._update_notified = version
+                if self._tray is not None:
+                    try:
+                        self._tray.notify(paths.APP_NAME, f"Update {version} is available. Open Settings to install it.")
+                    except Exception:
+                        pass
+                self.add_toast("info", "Update available", f"Custom Discord RPCs {version} is ready. Open Settings to update.")
+        elif status == "up-to-date":
+            self.update_state.update(status="up-to-date", version=paths.VERSION, error="")
+            if manual:
+                self.add_toast("success", "You're up to date", f"Custom Discord RPCs {paths.VERSION} is the latest version.")
+        else:
+            self.update_state.update(status="error", error="Could not check for updates. It will try again later.")
+        self._sync_update_timer()
+        self.request_redraw()
+
+    def start_update_download(self) -> None:
+        """Download and verify the installer for the offered update, then close and run it."""
+        if self._quitting or self._closed or self._update_download_inflight:
+            return
+        state = self.update_state
+        if state.get("status") != "available" or not state.get("url") or not state.get("version"):
+            return
+        try:
+            updater.validate_download_url(str(state.get("url")), str(state.get("version")))
+        except Exception as exc:
+            log.debug("Refused update download: %s", str(exc)[:160])
+            state.update(status="error", error="The update link did not pass its check. Nothing was installed.")
+            self.request_redraw()
+            return
+        self._update_download_inflight = True
+        state.update(status="downloading", error="")
+        log.debug("Downloading update %s", state.get("version"))
+        thread = threading.Thread(
+            target=self._update_download_worker,
+            args=(str(state.get("version")), str(state.get("url")), str(state.get("asset")),
+                  int(state.get("size") or 0), str(state.get("digest") or "")),
+            name="update-download",
+            daemon=True,
+        )
+        thread.start()
+        self.request_redraw()
+
+    def _update_download_worker(self, version: str, url: str, asset: str, size: int, digest: str) -> None:
+        folder = None
+        try:
+            folder = Path(tempfile.mkdtemp(prefix="CustomDiscordRPCs-update-"))
+            path = updater.download_installer(
+                url, folder, version, expected_name=asset or None, size=size, digest=digest
+            )
+            self._bg_results.put(("update-download", {"ok": True, "path": str(path), "folder": str(folder)}))
+        except Exception as exc:
+            if folder is not None:
+                shutil.rmtree(folder, ignore_errors=True)
+            message = str(exc)[:160] or type(exc).__name__
+            log.debug("Update download failed: %s: %s", type(exc).__name__, message)
+            self._bg_results.put(("update-download", {"ok": False, "error": message}))
+
+    def _handle_update_download(self, payload: dict) -> None:
+        self._update_download_inflight = False
+        if payload.get("ok"):
+            path = str(payload.get("path") or "")
+            self.update_state.update(status="installing", error="")
+            log.info("Update downloaded; closing to start the installer")
+            self.quit_app(launch_after=path)
+            return
+        self.update_state.update(status="available", error="Update download failed. Nothing was installed. You can try again.")
+        self.add_toast("warn", "Update failed", "Nothing was installed. You can try again.")
+        self.request_redraw()
+
+    def _drain_background(self) -> None:
+        while True:
+            try:
+                kind, payload = self._bg_results.get_nowait()
+            except queue.Empty:
+                break
+            try:
+                if kind == "update-check":
+                    self._handle_update_check(payload)
+                elif kind == "update-download":
+                    self._handle_update_download(payload)
+            except Exception:
+                log.exception("Could not handle a background result")
+
     # ------------------------------------------------------------------ tray
 
     def _init_tray(self) -> None:
         if not self._tray_enabled:
             return
+        icon_path = HERE / "assets" / "icon.ico"
+        ready_path = None
+        try:
+            self._tray_icon_dir = Path(tempfile.mkdtemp(prefix="custom-rpc-tray-"))
+            ready_path = status_icon.build_green_icon(icon_path, self._tray_icon_dir / "icon-ready.ico")
+        except Exception as exc:
+            log.debug("Could not build the green tray icon: %s", type(exc).__name__)
+            ready_path = None
         try:
             self._tray = tray.TrayIcon(
-                icon_path=HERE / "assets" / "icon.ico",
-                tooltip=f"{paths.APP_NAME} - running",
+                icon_path=icon_path,
+                tooltip=f"{paths.APP_NAME} \u2014 starting",
+                ready_icon_path=ready_path,
             )
         except Exception:
             self._tray = None
+            self._cleanup_tray_icon_dir()
             return
         self._schedule_tray_poll()
+
+    def _cleanup_tray_icon_dir(self) -> None:
+        folder = self._tray_icon_dir
+        self._tray_icon_dir = None
+        if folder:
+            shutil.rmtree(folder, ignore_errors=True)
 
     def _schedule_tray_poll(self) -> None:
         if self._quitting or self._tray is None or self._tray_after is not None:
@@ -2566,6 +2801,7 @@ class App:
             except Exception:
                 pass
             self._tray = None
+        self._cleanup_tray_icon_dir()
 
     def _on_root_unmap(self, event) -> None:
         if event.widget is not self.root or self._quitting or self._tray is None:
@@ -2617,7 +2853,7 @@ class App:
         else:
             self.quit_app()
 
-    def quit_app(self) -> None:
+    def quit_app(self, launch_after: str | None = None) -> None:
         if self._quitting:
             return
         self._quitting = True
@@ -2632,17 +2868,22 @@ class App:
                 pass
         self.dialogs.clear()
         self._dialog_depth = 0
-        for after_id in (self._redraw_pending, self._poll_after, self._tray_after):
+        for after_id in (self._redraw_pending, self._poll_after, self._tray_after, self._update_timer_after):
             if after_id is not None:
                 try:
                     self.root.after_cancel(after_id)
                 except Exception:
                     pass
-        self._redraw_pending = self._poll_after = self._tray_after = None
+        self._redraw_pending = self._poll_after = self._tray_after = self._update_timer_after = None
         try:
             self.service.shutdown()
         except Exception:
             pass
+        if launch_after:
+            if updater.launch_installer(launch_after):
+                log.info("Update installer started")
+            else:
+                log.warning("Could not start the update installer")
         try:
             self.root.quit()
         except Exception:
@@ -3160,10 +3401,11 @@ def _start_live_probe(app: App, report_path: Path, hold_ms: int) -> None:
             app.perform("toggle-detection-help")
             pump()
             check("detection_help_closed", app._detection_help_open is False and "Desktop app matches while" not in scene_text())
-            before_toasts = len(app.toasts)
+            before_seq = app._toast_seq
             app.perform("test-detection")
             pump()
-            check("test_detection_toast", len(app.toasts) > before_toasts)
+            check("test_detection_toast", app._toast_seq > before_seq,
+                  f"seq={app._toast_seq} before={before_seq} toasts={len(app.toasts)}")
         step("detection", t_detection)
 
         # 10b. delete preset: X button and right-click, cancel keeps, confirm removes + persists
@@ -3290,6 +3532,28 @@ def _start_live_probe(app: App, report_path: Path, hold_ms: int) -> None:
             adv_hids = {hs.id for hs in app.scene.hotspots}
             check("settings_logs_hotspot", "open-logs" in adv_hids and "Logs folder" in scene_text())
             app.perform("open-helper") if False else None
+
+            # updates category: toggle, status text, and the Update now button
+            app.perform("cat:updates")
+            pump()
+            up_text = scene_text()
+            up_hids = {hs.id for hs in app.scene.hotspots}
+            check("settings_category_updates",
+                  app.settings_category == "updates" and "Check for updates" in up_text
+                  and "Update status" in up_text and {"set:check_for_updates", "check-updates"} <= up_hids
+                  and "update-now" not in up_hids)
+            app.perform("set:check_for_updates")
+            pump()
+            check("settings_update_toggle_draft", app.settings_draft.get("check_for_updates") is False
+                  and app.settings.get("check_for_updates") is True)
+            app.update_state.update(status="available", version="9.9.9", current=paths.VERSION, error="")
+            pump()
+            up_hids = {hs.id for hs in app.scene.hotspots}
+            check("settings_update_available_view",
+                  "update-now" in up_hids and "Version 9.9.9 is available" in scene_text())
+            app.update_state.update(status="idle", version="", current=paths.VERSION, error="")
+            app.perform("discard-settings")
+            pump()
             app.perform("cat:general")
             pump()
 

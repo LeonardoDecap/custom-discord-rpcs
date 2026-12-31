@@ -1,4 +1,4 @@
-"""System tray icon for Custom Discord RPCs.
+"""System tray icon for Discord RPCs.
 
 Pure ctypes wrapper around Shell_NotifyIconW, stdlib only. A hidden top-level
 Win32 window on the Tk thread receives the tray callback messages (and the
@@ -104,7 +104,7 @@ else:
           - "menu": right click on the icon
         """
 
-        def __init__(self, icon_path: str | Path | None = None, tooltip: str = "Custom Discord RPCs",
+        def __init__(self, icon_path: str | Path | None = None, tooltip: str = "Discord RPCs",
                      ready_icon_path: str | Path | None = None):
             self._events: deque[tuple[str, int, int]] = deque()
             self._lock = threading.Lock()

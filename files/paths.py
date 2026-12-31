@@ -1,12 +1,13 @@
-"""Filesystem paths and app constants for Custom Discord RPCs."""
+"""Filesystem paths and app constants for Discord RPCs."""
 from __future__ import annotations
 
 import os
 import sys
 from pathlib import Path
 
-APP_NAME = "Custom Discord RPCs"
-VERSION = "1.3.0"
+APP_NAME = "Discord RPCs"
+LEGACY_DATA_DIR_NAME = "Custom Discord RPCs"
+VERSION = "1.3.1"
 DEFAULT_PORT = 18766
 BRIDGE_TIMEOUT_SECONDS = 75.0
 EXTENSION_TIMEOUT_SECONDS = 180.0
@@ -38,7 +39,7 @@ def files_dir() -> Path:
 
 def default_data_dir() -> Path:
     base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
-    return Path(base) / APP_NAME
+    return Path(base) / LEGACY_DATA_DIR_NAME
 
 
 def resolve_data_dir(override: str | os.PathLike[str] | None = None) -> Path:

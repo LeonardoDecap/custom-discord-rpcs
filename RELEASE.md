@@ -1,17 +1,23 @@
 # Release guide
 
-Version: **1.3.0**. Keep these files in sync when the version changes:
+Version: **1.3.1**. Keep these files in sync when the version changes:
 `files/paths.py` (`VERSION`), `packaging/version_info.txt`,
-`installer/Custom Discord RPCs.iss`, `files/extension/manifest.json`,
+`installer/Discord RPCs.iss`, `files/extension/manifest.json`,
 `CHANGELOG.md`.
 
 ## What the release contains
 
+The upgrade retains the existing Inno Setup AppId and install directory
+(`Custom Discord RPCs`) so previous installations are updated in place.
+The executable and shortcut names change to `Discord RPCs`; user data stays
+in `%LOCALAPPDATA%\Custom Discord RPCs` and the sign-in registry value keeps
+its original name. Do not change these compatibility identifiers.
+
 | Artifact | Path | Notes |
 |---|---|---|
-| Installer | `dist\Custom-Discord-RPCs-Setup-1.3.0.exe` | The only file end users need. |
-| App folder | `dist\Custom Discord RPCs\` | `Custom Discord RPCs.exe` + `_internal\` (icon, manifest, version resource). Produced by PyInstaller. |
-| Dev test ZIP | `dist\Custom-Discord-RPCs-v1.3.0-test.zip` | Optional. Source checkout for testers with Python 3.13. |
+| Installer | `dist\Discord-RPCs-Setup-1.3.1.exe` | The only file end users need. |
+| App folder | `dist\Discord RPCs\` | `Discord RPCs.exe` + `_internal\` (icon, manifest, version resource). Produced by PyInstaller. |
+| Dev test ZIP | `dist\Discord-RPCs-v1.3.1-test.zip` | Optional. Source checkout for testers with Python 3.13. |
 
 ## Build prerequisites (developers only)
 
@@ -37,19 +43,19 @@ Run from the repository root in PowerShell or Git Bash:
 2. Build the exe folder:
 
    ```
-   .venv\Scripts\python.exe -m PyInstaller --noconfirm --clean "Custom Discord RPCs.spec"
+   .venv\Scripts\python.exe -m PyInstaller --noconfirm --clean "Discord RPCs.spec"
    ```
 
-   Result: `dist\Custom Discord RPCs\Custom Discord RPCs.exe` and
-   `dist\Custom Discord RPCs\_internal\`.
+   Result: `dist\Discord RPCs\Discord RPCs.exe` and
+   `dist\Discord RPCs\_internal\`.
 
 3. Compile the installer (adjust the ISCC path if Inno Setup is elsewhere):
 
    ```
-   "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" "installer\Custom Discord RPCs.iss"
+   "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" "installer\Discord RPCs.iss"
    ```
 
-   Result: `dist\Custom-Discord-RPCs-Setup-1.3.0.exe`.
+   Result: `dist\Discord-RPCs-Setup-1.3.1.exe`.
 
 4. Optional dev ZIP:
 
@@ -60,8 +66,23 @@ Run from the repository root in PowerShell or Git Bash:
 5. Record the hashes for the release page:
 
    ```
-   powershell -NoProfile -Command "Get-FileHash 'dist\Custom-Discord-RPCs-Setup-1.3.0.exe','dist\Custom Discord RPCs\Custom Discord RPCs.exe' -Algorithm SHA256 | Format-List"
+   powershell -NoProfile -Command "Get-FileHash 'dist\Discord-RPCs-Setup-1.3.1.exe','dist\Discord RPCs\Discord RPCs.exe' -Algorithm SHA256 | Format-List"
    ```
+
+## 1.3.1 verification (build machine, 2026-12-31)
+
+- 221 tests completed (3 skipped). The built executable passed 155/155 UI
+  checks and 5/5 diagnostics using a free test bridge port.
+- Upgrade keeps the existing Inno Setup AppId, program directory, data folder,
+  and Windows sign-in registry value. The installer replaces old shortcuts and
+  updates the sign-in command to the renamed executable.
+- `dist\Discord RPCs\Discord RPCs.exe`: 3,888,864 bytes, file/product version
+  1.3.1, SHA-256
+  `8A0FCC7C4E9233D4970B3180A1826683137E7ACD014E4F9ECA3B70C6023D5ABB`.
+- `dist\Discord-RPCs-Setup-1.3.1.exe`: 18,439,726 bytes, SHA-256
+  `346CF933D8A6F6284CEF1CFDDD33533B114D7BE273E4922658C9F3B29FB3522B`.
+- `dist\Discord-RPCs-v1.3.1-test.zip`: 10,405,194 bytes, SHA-256
+  `27D65255A8AFD685AE9E55E8B53F46B09250E2A47F44F2CBC02E673E03F67C9C`.
 
 ## 1.3.0 verification (build machine, 2026-12-30)
 
@@ -179,10 +200,10 @@ Do these before publishing, using `scripts/VERIFY_LIVE.md` and
 
 ## Release notes checklist
 
-- [ ] Version 1.3.0 everywhere (see top of this file).
+- [ ] Version 1.3.1 in the current release configuration (see top of this file).
 - [ ] Test suite green on the release commit.
 - [ ] PyInstaller and Inno Setup builds done from that commit.
 - [ ] `--diag` all PASS on a machine with real Discord desktop.
 - [ ] `scripts/VERIFY_LIVE.md` signed off (at least Chrome and one clean VM).
 - [ ] SHA-256 hashes and the SmartScreen note in the release notes.
-- [ ] `CHANGELOG.md` has the 1.3.0 section.
+- [ ] `CHANGELOG.md` has the 1.3.1 section.

@@ -1,5 +1,5 @@
 # language: Python 3, file: app.py, target: Windows 11, Pillow 13 + Tk
-"""Custom Discord RPCs - Aurora glass desktop app.
+"""Discord RPCs - Aurora glass desktop app.
 
 Every frame is rendered with Pillow onto one tk.Canvas (aurora.Scene); text
 inputs are real tk.Entry widgets overlaid on the canvas-drawn input boxes.
@@ -2665,11 +2665,11 @@ class App:
                         self._tray.notify(paths.APP_NAME, f"Update {version} is available. Open Settings to install it.")
                     except Exception:
                         pass
-                self.add_toast("info", "Update available", f"Custom Discord RPCs {version} is ready. Open Settings to update.")
+                self.add_toast("info", "Update available", f"{paths.APP_NAME} {version} is ready. Open Settings to update.")
         elif status == "up-to-date":
             self.update_state.update(status="up-to-date", version=paths.VERSION, error="")
             if manual:
-                self.add_toast("success", "You're up to date", f"Custom Discord RPCs {paths.VERSION} is the latest version.")
+                self.add_toast("success", "You're up to date", f"{paths.APP_NAME} {paths.VERSION} is the latest version.")
         else:
             self.update_state.update(status="error", error="Could not check for updates. It will try again later.")
         self._sync_update_timer()
@@ -3251,7 +3251,7 @@ def _start_live_probe(app: App, report_path: Path, hold_ms: int) -> None:
             check("titlebar_height", th == ui_pages.TITLE_H and th > 0 and app.scene is not None and app.scene.h == ch - th,
                   f"th={th} scene_h={getattr(app.scene, 'h', None)} canvas_h={ch}")
             if tb is not None:
-                check("titlebar_title", ui_pages.TITLE_TEXT in tb.texts and "Custom Discord RPCs" in tb.texts)
+                check("titlebar_title", ui_pages.TITLE_TEXT in tb.texts and paths.APP_NAME in tb.texts)
                 center_x = getattr(tb, "title_center_x", None)
                 check("titlebar_centered_title", center_x is not None and abs(float(center_x) - tb.w / 2.0) <= 0.5,
                       f"center={center_x} w={tb.w}")
@@ -3741,7 +3741,7 @@ def _start_live_probe(app: App, report_path: Path, hold_ms: int) -> None:
             if dlg is not None:
                 hids = {hs.id for hs in dlg.scene.hotspots}
                 txt = "\n".join(dlg.scene.texts)
-                check("uninstall_content", "Uninstall Custom Discord RPCs?" in txt and "Everything the app installed" in txt
+                check("uninstall_content", f"Uninstall {paths.APP_NAME}?" in txt and "Everything the app installed" in txt
                       and {"dlg:cancel", "dlg:uninstall"} <= hids)
                 check("uninstall_no_x_close", "dlg:close" not in hids)
             app.perform("dlg:cancel")
@@ -3943,7 +3943,7 @@ def main(argv: list[str] | None = None) -> int:
         if mutex_token is None:
             log.info("Another instance is already running for this data folder")
             _message_box(
-                "Custom Discord RPCs is already running for this data folder. Use its open window.",
+                f"{paths.APP_NAME} is already running for this data folder. Use its open window.",
                 title=paths.APP_NAME, error=False, quiet=headless,
             )
             return 0
@@ -3976,8 +3976,8 @@ def main(argv: list[str] | None = None) -> int:
                 exit_code = 1
             return exit_code
         except Exception as exc:
-            log.exception("Custom Discord RPCs could not start")
-            _message_box(f"Custom Discord RPCs could not start:\n{type(exc).__name__}: {exc}",
+            log.exception("%s could not start", paths.APP_NAME)
+            _message_box(f"{paths.APP_NAME} could not start:\n{type(exc).__name__}: {exc}",
                          title=paths.APP_NAME, error=True, quiet=headless)
             if app is not None:
                 try:

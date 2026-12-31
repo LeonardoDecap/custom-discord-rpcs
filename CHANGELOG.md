@@ -1,8 +1,17 @@
 # Changelog
 
-All notable changes to Custom Discord RPCs are listed here. The format follows
+All notable changes to Discord RPCs are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning.
+
+## [1.3.1] - 2026-12-31
+
+### Changed
+- Renamed the app, browser helper, installer, and repository to Discord RPCs.
+- Existing user data and Windows sign-in settings remain in their original
+  locations so upgrades preserve presets and pairing.
+- Updated the in-app release checker and download validation for the new
+  repository and installer filename.
 
 ## [1.3.0] - 2026-12-30
 

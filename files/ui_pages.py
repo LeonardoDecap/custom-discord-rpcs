@@ -283,7 +283,7 @@ def draw_tooltip(scene, app, w: int, h: int):
 
 TITLE_H = 40
 TITLE_BTN_W = 46
-TITLE_TEXT = "Custom Discord RPCs"
+TITLE_TEXT = "Discord RPCs"
 
 
 def build_titlebar(app, w: int) -> Scene:
@@ -1343,7 +1343,7 @@ def _integration_note(integration: str, light: bool = False):
     else:
         strong, soft = "#d5c9ff", "#a7acce"
     if integration == "default":
-        return [("Default uses the built-in Custom Discord RPCs app", "bold", strong),
+        return [("Default uses the built-in Discord RPCs app", "bold", strong),
                 (" with its own Application ID and official game artwork. Switch to ", "regular", soft),
                 ("Custom", "bold", strong),
                 (" to unlock both fields and use your own Discord application instead.", "regular", soft)]

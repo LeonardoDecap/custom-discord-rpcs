@@ -14,8 +14,8 @@ Requirements: 64-bit Python 3.13 with Tkinter (python.org installer).
    ```
 
 4. Build the exe and installer: see [RELEASE.md](../RELEASE.md). The
-   PyInstaller spec is `Custom Discord RPCs.spec`; the installer script is
-   `installer\Custom Discord RPCs.iss`. To make the Desktop shortcut start the
+   PyInstaller spec is `Discord RPCs.spec`; the installer script is
+   `installer\Discord RPCs.iss`. To make the Desktop shortcut start the
    built exe, run
    `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Create-Desktop-Shortcut.ps1`.
 5. Optional dev helpers in `files\scripts\`: `fake_ipc_probe.py` (PypresenceClient

@@ -5,7 +5,7 @@
 Run the built-in self-check from the install folder (or the dev checkout):
 
 ```
-"%LOCALAPPDATA%\Programs\Custom Discord RPCs\Custom Discord RPCs.exe" --diag
+"%LOCALAPPDATA%\Programs\Custom Discord RPCs\Discord RPCs.exe" --diag
 ```
 
 (In a dev checkout: `.venv\Scripts\python.exe files\app.py --diag`.)

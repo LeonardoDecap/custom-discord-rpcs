@@ -70,7 +70,7 @@ helper extension posts open tab URLs and titles to a small HTTP bridge on
 ## Update checks
 
 - `updater.py` asks
-  `https://api.github.com/repos/LeonardoDecap/custom-discord-rpcs/releases/latest`
+  `https://api.github.com/repos/LeonardoDecap/discord-rpcs/releases/latest`
   once at startup (about 1.5 s after the window opens) and then at most once
   every 24 hours. The repo and URL are hardcoded.
 - The last check time is saved as `last_update_check` in `settings.json`. While
@@ -81,7 +81,7 @@ helper extension posts open tab URLs and titles to a small HTTP bridge on
 - A release is offered only when its tag is valid semver and strictly newer
   than `paths.VERSION`. Drafts and prereleases are ignored.
 - The offered installer must be the release asset
-  `Custom-Discord-RPCs-Setup-<version>.exe` with an HTTPS
+  `Discord-RPCs-Setup-<version>.exe` with an HTTPS
   `github.com/<repo>/releases/download/<tag>/<asset>` URL. Nothing is downloaded
   or installed until the user clicks **Update now**.
 - **Update now** downloads into a temp folder in a background thread, allows

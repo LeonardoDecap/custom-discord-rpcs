@@ -100,7 +100,7 @@ class DiagTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("[FAIL] config", text)
         self.assertIn("presets.json", text)
-        self.assertIn("fix: Start Custom Discord RPCs once", text)
+        self.assertIn("fix: Start Discord RPCs once", text)
         self.assertEqual(bad.read_bytes(), before)
         self.assertEqual(sorted(p.name for p in self.data_dir.iterdir() if p.name != "diag-report.txt"),
                          ["presets.json"])

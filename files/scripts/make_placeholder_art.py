@@ -1,4 +1,4 @@
-"""Generate the original placeholder artwork for Custom Discord RPCs.
+"""Generate the original placeholder artwork for Discord RPCs.
 
 The artwork is simple geometric bars on a purple-to-teal gradient.
 It is created for this project and contains no third-party logos.
@@ -202,7 +202,7 @@ def main() -> None:
     cover = render_cover()
     write_png(ASSETS / "placeholder_cover.png", 640, 360, cover)
     (ASSETS / "NOTICE.txt").write_text(
-        "Placeholder artwork for Custom Discord RPCs.\n"
+        "Placeholder artwork for Discord RPCs.\n"
         "Created for this project from simple geometric shapes.\n"
         "No third-party logos or game artwork are included.\n",
         encoding="utf-8",

@@ -1,4 +1,4 @@
-"""Safe update checker and installer downloader for Custom Discord RPCs.
+"""Safe update checker and installer downloader for Discord RPCs.
 
 Rules for a 24/7 app:
 - One small HTTPS request at startup, then at most once every 24 hours. The
@@ -24,7 +24,7 @@ from pathlib import Path
 
 from paths import APP_NAME, VERSION
 
-REPO = "LeonardoDecap/custom-discord-rpcs"
+REPO = "LeonardoDecap/discord-rpcs"
 RELEASES_API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 RELEASES_PAGE_URL = f"https://github.com/{REPO}/releases"
 CHECK_INTERVAL_SECONDS = 24 * 60 * 60
@@ -32,7 +32,7 @@ REQUEST_TIMEOUT = 8.0
 DOWNLOAD_TIMEOUT = 120.0
 MAX_API_BYTES = 1 << 20
 MAX_INSTALLER_BYTES = 200 * 1024 * 1024
-ASSET_PREFIX = "Custom-Discord-RPCs-Setup-"
+ASSET_PREFIX = "Discord-RPCs-Setup-"
 ALLOWED_DOWNLOAD_HOSTS = (
     "github.com",
     "objects.githubusercontent.com",
@@ -126,7 +126,7 @@ def normalized_version(text: str) -> str:
 
 
 def expected_asset_name(version: str) -> str:
-    """Exact installer asset name for a version, e.g. Custom-Discord-RPCs-Setup-1.3.0.exe."""
+    """Exact installer asset name for a version, e.g. Discord-RPCs-Setup-1.3.1.exe."""
     return f"{ASSET_PREFIX}{normalized_version(version)}.exe"
 
 

@@ -1,4 +1,4 @@
-"""Preset validation and detection rules for Custom Discord RPCs.
+"""Preset validation and detection rules for Discord RPCs.
 
 Rules are intentionally small and testable:
 - Website rules compare parsed URL hosts and optional path prefixes.

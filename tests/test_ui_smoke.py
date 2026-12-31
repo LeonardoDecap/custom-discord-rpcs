@@ -56,7 +56,7 @@ class WindowSmokeTests(unittest.TestCase):
             self.assertFalse((data_dir / "settings.json").exists(), "settings.json is only written when the user saves")
             self.assertEqual(sorted(p.name for p in data_dir.iterdir()), ["logs", "pairing.key", "presets.json"])
             log_text = (data_dir / "logs" / "app.log").read_text(encoding="utf-8")
-            self.assertIn("Starting Custom Discord RPCs", log_text)
+            self.assertIn("Starting Discord RPCs", log_text)
             self.assertIn("Application exited", log_text)
             self.assertNotIn(key, log_text)
             self.assertNotIn("Traceback", log_text)

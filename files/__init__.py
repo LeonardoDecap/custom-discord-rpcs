@@ -1,1 +1,1 @@
-"""Custom Discord RPCs application package."""
+"""Discord RPCs application package."""

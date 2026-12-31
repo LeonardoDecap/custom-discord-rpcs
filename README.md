@@ -1,4 +1,4 @@
-# Custom Discord RPCs
+# Discord RPCs
 
 Custom Discord Rich Presence for Windows. Pick a game or a website, and the
 app shows it on your Discord profile through the Discord desktop app. It needs
@@ -7,14 +7,18 @@ and Roblox, plus a test preset, and you can add your own.
 
 ## Download and install
 
-1. Download the latest installer from the [Releases page](https://github.com/LeonardoDecap/custom-discord-rpcs/releases/latest).
+1. Download the latest installer from the [Releases page](https://github.com/LeonardoDecap/discord-rpcs/releases/latest).
 2. Run it. It installs for your user only, with no admin prompt and no Python
    needed.
-3. Open **Custom Discord RPCs** from the Start Menu.
+3. Open **Discord RPCs** from the Start Menu.
 
 You need Windows 10 or 11 (64-bit) and the Discord desktop app. The build is
 unsigned, so Windows SmartScreen may warn you. Click **More info > Run
 anyway**.
+
+Upgrading from Custom Discord RPCs keeps your existing presets, settings, and
+browser pairing. The installer updates the same program folder; your data
+remains in `%LOCALAPPDATA%\Custom Discord RPCs`.
 
 ## Quick start
 
@@ -45,5 +49,5 @@ after an app update.
 - [Changelog](CHANGELOG.md) - what changed in each release.
 - [Docs](docs/) - user guide, presets, browser helper, troubleshooting, how it
   works, verification, and development.
-- [Issues](https://github.com/LeonardoDecap/custom-discord-rpcs/issues) - bug
+- [Issues](https://github.com/LeonardoDecap/discord-rpcs/issues) - bug
   reports and feature requests.

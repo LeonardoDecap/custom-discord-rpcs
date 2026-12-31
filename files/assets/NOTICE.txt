@@ -1,4 +1,4 @@
-Artwork notice for Custom Discord RPCs.
+Artwork notice for Discord RPCs.
 
 files/assets/icon*.png, files/assets/icon.ico, and files/extension/icon*.png:
 Orbit app icon. Original artwork made for this project.

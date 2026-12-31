@@ -64,8 +64,8 @@
 - When anything drops, the icon goes back to the normal app icon. There is no
   red or yellow icon, no warning badge, and no notification for these
   switches. Hover the tray icon to see the detail, for example
-  `Custom Discord RPCs — waiting for Discord / extension` or
-  `Custom Discord RPCs — everything connected`.
+  `Discord RPCs — waiting for Discord / extension` or
+  `Discord RPCs — everything connected`.
 - **Settings > Updates** checks GitHub Releases once at startup and then at
   most once every 24 hours. You can turn this off, or click **Check for
   updates** to check right away.

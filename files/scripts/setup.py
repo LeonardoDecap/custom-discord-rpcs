@@ -73,7 +73,7 @@ def main() -> int:
         check=False,
     )
     if install.returncode != 0:
-        print("ERROR: Offline dependency install failed. Close any running Custom Discord RPCs window and retry.")
+        print("ERROR: Offline dependency install failed. Close any running Discord RPCs window and retry.")
         return install.returncode
     verify = run(
         [

@@ -1,10 +1,10 @@
-# Create the Desktop shortcut for the compiled Custom Discord RPCs app.
+# Create the Desktop shortcut for the compiled Discord RPCs app.
 #
 # Usage (from any folder):
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Create-Desktop-Shortcut.ps1
 #
 # Optional arguments:
-#   -ExePath    Path to Custom Discord RPCs.exe (default: the dist build)
+#   -ExePath    Path to Discord RPCs.exe (default: the dist build)
 #   -DesktopDir Folder for the .lnk file (default: the user's Desktop)
 param(
     [string]$ExePath = "",
@@ -15,7 +15,7 @@ $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 if (-not $ExePath) {
-    $ExePath = Join-Path $repoRoot "dist\Custom Discord RPCs\Custom Discord RPCs.exe"
+    $ExePath = Join-Path $repoRoot "dist\Discord RPCs\Discord RPCs.exe"
 }
 if (-not (Test-Path -LiteralPath $ExePath -PathType Leaf)) {
     throw "App exe not found: $ExePath. Build it first (see RELEASE.md)."
@@ -29,7 +29,7 @@ if (-not (Test-Path -LiteralPath $DesktopDir -PathType Container)) {
 
 $exe = (Resolve-Path -LiteralPath $ExePath).Path
 $exeDir = Split-Path -Parent $exe
-$lnkPath = Join-Path $DesktopDir "Custom Discord RPCs.lnk"
+$lnkPath = Join-Path $DesktopDir "Discord RPCs.lnk"
 
 $shell = New-Object -ComObject WScript.Shell
 $shortcut = $shell.CreateShortcut($lnkPath)

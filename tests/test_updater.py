@@ -11,14 +11,14 @@ import storage
 import updater
 
 GOOD_URL = (
-    "https://github.com/LeonardoDecap/custom-discord-rpcs/releases/download/"
-    "v1.2.0/Custom-Discord-RPCs-Setup-1.2.0.exe"
+    "https://github.com/LeonardoDecap/discord-rpcs/releases/download/"
+    "v1.2.0/Discord-RPCs-Setup-1.2.0.exe"
 )
 GOOD_DIGEST = "sha256:" + "ab" * 32
 
 
 def release_payload(tag="v1.2.0", name_version="1.2.0", **overrides):
-    asset_name = f"Custom-Discord-RPCs-Setup-{name_version}.exe"
+    asset_name = f"Discord-RPCs-Setup-{name_version}.exe"
     payload = {
         "tag_name": tag,
         "draft": False,
@@ -28,7 +28,7 @@ def release_payload(tag="v1.2.0", name_version="1.2.0", **overrides):
             {
                 "name": asset_name,
                 "browser_download_url": (
-                    "https://github.com/LeonardoDecap/custom-discord-rpcs/releases/download/"
+                    "https://github.com/LeonardoDecap/discord-rpcs/releases/download/"
                     f"{tag}/{asset_name}"
                 ),
                 "size": 1234,
@@ -153,8 +153,8 @@ class SemverTests(unittest.TestCase):
             updater.normalized_version("1.2")
         with self.assertRaises(updater.UpdateError):
             updater.expected_asset_name("bad")
-        self.assertEqual(updater.expected_asset_name("v1.2.3"), "Custom-Discord-RPCs-Setup-1.2.3.exe")
-        self.assertEqual(updater.expected_asset_name("1.2.3-rc.1"), "Custom-Discord-RPCs-Setup-1.2.3.exe")
+        self.assertEqual(updater.expected_asset_name("v1.2.3"), "Discord-RPCs-Setup-1.2.3.exe")
+        self.assertEqual(updater.expected_asset_name("1.2.3-rc.1"), "Discord-RPCs-Setup-1.2.3.exe")
 
 
 class CheckScheduleTests(unittest.TestCase):
@@ -177,10 +177,10 @@ class CheckScheduleTests(unittest.TestCase):
         self.assertTrue(updater.check_due(now, None))
 
     def test_repository_links_are_hardcoded(self):
-        self.assertEqual(updater.REPO, "LeonardoDecap/custom-discord-rpcs")
+        self.assertEqual(updater.REPO, "LeonardoDecap/discord-rpcs")
         self.assertEqual(
             updater.RELEASES_API_URL,
-            "https://api.github.com/repos/LeonardoDecap/custom-discord-rpcs/releases/latest",
+            "https://api.github.com/repos/LeonardoDecap/discord-rpcs/releases/latest",
         )
 
 
@@ -196,7 +196,7 @@ class DownloadUrlTests(unittest.TestCase):
             GOOD_URL.replace("https://", "http://"),
             GOOD_URL.replace("github.com", "evil.example"),
             GOOD_URL.replace("LeonardoDecap/", "SomeoneElse/"),
-            GOOD_URL.replace("custom-discord-rpcs/", "other-repo/"),
+            GOOD_URL.replace("discord-rpcs/", "other-repo/"),
             GOOD_URL.replace("/download/v1.2.0/", "/download/v1.2.1/"),
             GOOD_URL.replace("Setup-1.2.0.exe", "Setup-1.2.1.exe"),
             GOOD_URL.replace("Setup-1.2.0.exe", "Setup-1.2.0.exe.exe"),
@@ -205,7 +205,7 @@ class DownloadUrlTests(unittest.TestCase):
             GOOD_URL.replace("https://github.com", "https://user:pw@github.com"),
             GOOD_URL.replace("https://github.com", "https://github.com:8443"),
             GOOD_URL.replace("/releases/download/", "/releases/tag/"),
-            "https://github.com/LeonardoDecap/custom-discord-rpcs/releases/download/v1.2.0/extra/file.exe",
+            "https://github.com/LeonardoDecap/discord-rpcs/releases/download/v1.2.0/extra/file.exe",
             "file:///C:/Windows/System32/calc.exe",
             "",
             None,
@@ -223,7 +223,7 @@ class FetchReleaseTests(unittest.TestCase):
         self.assertEqual(result["status"], "available")
         self.assertEqual(result["version"], "1.2.0")
         self.assertEqual(result["tag"], "v1.2.0")
-        self.assertEqual(result["asset"], "Custom-Discord-RPCs-Setup-1.2.0.exe")
+        self.assertEqual(result["asset"], "Discord-RPCs-Setup-1.2.0.exe")
         self.assertEqual(result["url"], GOOD_URL)
         self.assertEqual(result["size"], 1234)
         self.assertEqual(result["digest"], GOOD_DIGEST)
@@ -308,7 +308,7 @@ class FetchReleaseTests(unittest.TestCase):
         self.assertEqual(result["size"], 0)
 
     def test_default_current_version_is_app_version(self):
-        self.assertEqual(paths.VERSION, "1.3.0")
+        self.assertEqual(paths.VERSION, "1.3.1")
 
 
 class DownloadInstallerTests(unittest.TestCase):
@@ -323,7 +323,7 @@ class DownloadInstallerTests(unittest.TestCase):
         digest = "sha256:" + hashlib.sha256(body).hexdigest()
         opener = FakeOpener(FakeResponse(body, final_url="https://objects.githubusercontent.com/asset-1"))
         path, folder = self._download(opener, size=len(body), digest=digest)
-        self.assertEqual(path, folder / "Custom-Discord-RPCs-Setup-1.2.0.exe")
+        self.assertEqual(path, folder / "Discord-RPCs-Setup-1.2.0.exe")
         self.assertEqual(path.read_bytes(), body)
         request, timeout = opener.requests[0]
         self.assertEqual(request.full_url, GOOD_URL)
@@ -333,8 +333,8 @@ class DownloadInstallerTests(unittest.TestCase):
     def test_download_accepts_release_assets_host_redirect(self):
         body = b"installer"
         for host in ("https://objects.githubusercontent.com/x", "https://release-assets.githubusercontent.com/x",
-                     "https://github.com/LeonardoDecap/custom-discord-rpcs/releases/download/v1.2.0/"
-                     "Custom-Discord-RPCs-Setup-1.2.0.exe"):
+                     "https://github.com/LeonardoDecap/discord-rpcs/releases/download/v1.2.0/"
+                     "Discord-RPCs-Setup-1.2.0.exe"):
             opener = FakeOpener(FakeResponse(body, final_url=host))
             path, _folder = self._download(opener)
             self.assertEqual(path.read_bytes(), body)
@@ -376,7 +376,7 @@ class DownloadInstallerTests(unittest.TestCase):
 
     def test_redirect_to_unexpected_host_is_refused(self):
         for final_url in (
-            "https://evil.example/Custom-Discord-RPCs-Setup-1.2.0.exe",
+            "https://evil.example/Discord-RPCs-Setup-1.2.0.exe",
             "http://objects.githubusercontent.com/x",
             "https://github.com.evil.example/x",
             "file:///C:/Windows/System32/calc.exe",

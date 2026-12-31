@@ -333,7 +333,7 @@ def build_uninstall(app) -> Scene:
 
     scene = Scene(w, h, app.theme, None)
     _dialog_frame(scene, app, w, h, "danger")
-    _header(scene, app, w, "warning", "danger", "Uninstall Custom Discord RPCs?", "This removes the app from this PC.", close=False)
+    _header(scene, app, w, "warning", "danger", "Uninstall Discord RPCs?", "This removes the app from this PC.", close=False)
 
     body_col = "#3d4560" if light else "#b6bdd2"
     item_col = "#2c3245" if light else "#c7cde0"
@@ -513,7 +513,7 @@ def build_error(app) -> Scene:
         sub="Details were saved to the log.",
         icon="warning",
         accent="danger",
-        intro="Custom Discord RPCs hit an unexpected error. Your presets and settings were not changed. "
+        intro="Discord RPCs hit an unexpected error. Your presets and settings were not changed. "
               "If this keeps happening, open the logs folder and share the latest entries.",
         rows=rows,
         primary_label="Close",

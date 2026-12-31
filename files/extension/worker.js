@@ -1,4 +1,4 @@
-// Optional local browser helper for Custom Discord RPCs.
+// Optional local browser helper for Discord RPCs.
 // Reads open http/https tab URLs and titles in memory only, then sends them
 // to the local app at 127.0.0.1:18766. It never stores URLs in extension storage.
 // A small alarm pings the local bridge every 60 s as a heartbeat. The app shows
@@ -9,7 +9,7 @@ const pingEndpoint = `http://127.0.0.1:${PORT}/ping`;
 const SYNC_ALARM = 'sync';
 const HEARTBEAT_ALARM = 'heartbeat';
 const NO_KEY = 'Paste the pairing key from the app first.';
-const NOT_REACHABLE = 'Local app not reachable. Is Custom Discord RPCs open?';
+const NOT_REACHABLE = 'Local app not reachable. Is Discord RPCs open?';
 
 let queue = Promise.resolve();
 let last = {

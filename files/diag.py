@@ -64,7 +64,7 @@ def check_config(data_dir: Path) -> Check:
             "config",
             False,
             "; ".join(problems),
-            "Start Custom Discord RPCs once: damaged files are backed up and reset automatically. "
+            "Start Discord RPCs once: damaged files are backed up and reset automatically. "
             "Then run --diag again.",
         )
     key_path = data_dir / storage.PAIRING_FILE
@@ -125,7 +125,7 @@ def check_discord_ipc(application_id: str, client_factory=None) -> Check:
     if not application_id:
         return Check(
             "discord-ipc", False, "no preset with an Application ID is available",
-            "Start Custom Discord RPCs once so the default presets are created, then run --diag again.",
+            "Start Discord RPCs once so the default presets are created, then run --diag again.",
         )
     if client_factory is None:
         from presence import PypresenceClient
@@ -207,7 +207,7 @@ def _extension_checks(port: int, key: str, extension_dir: Path | None, note: str
         rejected = False
     ok = accepted and rejected and files_ok
     if not accepted:
-        fix = "Restart Custom Discord RPCs and run --diag again."
+        fix = "Restart Discord RPCs and run --diag again."
     elif not rejected:
         fix = "The bridge accepted a wrong pairing key. Stop and report this security problem."
     elif not files_ok:

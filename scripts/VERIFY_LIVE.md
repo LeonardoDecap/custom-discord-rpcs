@@ -18,7 +18,7 @@ Result tracking:
 
 ## 0. Prepare
 
-1. Install the build: run `Custom-Discord-RPCs-Setup-1.3.0.exe` (or, for a dev
+1. Install the build: run `Discord-RPCs-Setup-1.3.1.exe` (or, for a dev
    checkout, run `Setup.bat` once, then `Run.vbs`).
 2. Confirm the app opens to **Overview** and the status bar shows Discord state.
 3. Open **Settings > Advanced** and confirm the **Open logs folder** button
@@ -40,7 +40,7 @@ Result tracking:
 Prerequisite: Discord **desktop** app installed and signed in. The browser
 version has no IPC pipe.
 
-1. Run `"Custom Discord RPCs.exe" --diag` (dev: `.venv\Scripts\python.exe files\app.py --diag`).
+1. Run `"Discord RPCs.exe" --diag` (dev: `.venv\Scripts\python.exe files\app.py --diag`).
    Expected: all five lines `[PASS]`, exit code 0, and
    `%LOCALAPPDATA%\Custom Discord RPCs\diag-report.txt` written.
    - If `discord-pipe` fails: Discord desktop is not running.
@@ -92,7 +92,7 @@ Repeat for each browser you support.
    - Installed app: the folder opened by **Open extension folder** in the app
      (`_internal\extension` inside the install folder).
    - Dev checkout: `files\extension`.
-5. Pin **Custom Discord RPCs Browser Helper** to the toolbar. Open its popup,
+5. Pin **Discord RPCs Browser Helper** to the toolbar. Open its popup,
    paste the key, click **Save** (or press Enter).
    Expected: badge `ON` and "Local app: Connected - Reporting N open http/https
    tab(s)".
@@ -115,7 +115,7 @@ Record: browser version, pass/fail per step.
 
 1. With Discord desktop open, the app open, and the extension paired, look at
    the tray icon. Expected: green version of the app icon. Hover it: tooltip
-   `Custom Discord RPCs — everything connected`.
+   `Discord RPCs — everything connected`.
 2. Close the browser (or unpair the extension). Expected: the icon stays green
    for about 3 minutes, then returns to the normal app icon. No notification,
    no warning badge. Tooltip: `waiting for extension`.

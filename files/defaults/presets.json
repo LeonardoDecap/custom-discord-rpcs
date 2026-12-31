@@ -76,7 +76,7 @@
       "app_paths": ["Minecraft.exe"],
       "website_urls": ["https://minecraft.net/"],
       "details": "Testing Minecraft",
-      "state": "via Custom Discord RPCs",
+      "state": "via Discord RPCs",
       "application_id": "",
       "large_image": "",
       "small_image": "",

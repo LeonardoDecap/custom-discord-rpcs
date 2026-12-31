@@ -1,4 +1,4 @@
-"""Shared helpers for the Custom Discord RPCs test suite."""
+"""Shared helpers for the Discord RPCs test suite."""
 from __future__ import annotations
 
 import copy
@@ -29,7 +29,7 @@ def custom_preset(**overrides) -> dict:
         "app_path": "Minecraft.exe",
         "website_url": "https://minecraft.net/",
         "details": "Testing Minecraft",
-        "state": "via Custom Discord RPCs",
+        "state": "via Discord RPCs",
         "application_id": "123456789012345678",
         "large_image": "minecraft_cover",
         "small_image": "",

@@ -42,7 +42,7 @@ the key again and paste it into the popup. If pairing still fails, see
 The extension is loaded unpacked, so the app cannot update it. After you
 install a new app version, open the extensions page (`chrome://extensions`,
 `edge://extensions`, or `brave://extensions`) and click **Reload** on the
-Custom Discord RPCs card. The saved pairing key is kept. If you remove the
+Discord RPCs card. The saved pairing key is kept. If you remove the
 extension and load it again, paste the key once more.
 
 The bridge only listens on `127.0.0.1`. Its checks and the log redaction rules

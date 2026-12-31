@@ -1,12 +1,12 @@
 # -*- mode: python ; coding: utf-8 -*-
-# language: Python 3, file: "Custom Discord RPCs.spec", target: Windows 10/11 x64
-"""PyInstaller spec for Custom Discord RPCs (windowed, one-folder build).
+# language: Python 3, file: "Discord RPCs.spec", target: Windows 10/11 x64
+"""PyInstaller spec for Discord RPCs (windowed, one-folder build).
 
 Build:
-    .venv\\Scripts\\python.exe -m PyInstaller --noconfirm --clean "Custom Discord RPCs.spec"
+    .venv\\Scripts\\python.exe -m PyInstaller --noconfirm --clean "Discord RPCs.spec"
 
 Output:
-    dist\\Custom Discord RPCs\\Custom Discord RPCs.exe
+    dist\\Discord RPCs\\Discord RPCs.exe
 
 The bundle is one folder (not a single exe) so start-up stays fast and the
 browser-helper extension folder exists on disk for "Open extension folder".
@@ -49,7 +49,7 @@ exe = EXE(  # noqa: F821
     a.scripts,
     [],
     exclude_binaries=True,
-    name="Custom Discord RPCs",
+    name="Discord RPCs",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -72,5 +72,5 @@ coll = COLLECT(  # noqa: F821
     strip=False,
     upx=False,
     upx_exclude=[],
-    name="Custom Discord RPCs",
+    name="Discord RPCs",
 )

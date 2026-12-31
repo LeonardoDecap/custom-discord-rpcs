@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-echo Custom Discord RPCs - Setup
+echo Discord RPCs - Setup
 echo.
 where py >nul 2>&1
 if not errorlevel 1 (
@@ -29,5 +29,5 @@ if errorlevel 1 (
   exit /b 1
 )
 echo.
-echo Setup complete. Double-click Run.vbs to open Custom Discord RPCs.
+echo Setup complete. Double-click Run.vbs to open Discord RPCs.
 exit /b 0

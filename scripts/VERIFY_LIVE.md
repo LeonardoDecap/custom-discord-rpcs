@@ -18,11 +18,22 @@ Result tracking:
 
 ## 0. Prepare
 
-1. Install the build: run `Custom-Discord-RPCs-Setup-1.1.0.exe` (or, for a dev
+1. Install the build: run `Custom-Discord-RPCs-Setup-1.3.0.exe` (or, for a dev
    checkout, run `Setup.bat` once, then `Run.vbs`).
 2. Confirm the app opens to **Overview** and the status bar shows Discord state.
 3. Open **Settings > Advanced** and confirm the **Open logs folder** button
    opens `%LOCALAPPDATA%\Custom Discord RPCs\logs`.
+4. Open **Browser Helper** in the main left rail and confirm it is its own page with
+   a globe icon beside Overview, Presets, and Settings, the relay status is visible, and **Open
+   Browser Helper** opens the dialog. Confirm **Advanced** no longer contains
+   the helper.
+5. Open **Presets**, select a built-in such as **Fortnite**, and confirm
+   **Detection Information** is editable (Website selected with the Xbox URL;
+   switch to Desktop app/Either to see the executable field and Browse). Check
+   that the `BUILT-IN` badge fits in the header and Application ID field.
+6. Edit a built-in rule, **Save**, and restart the app. Expected: the edited
+   rule persists (for example point Fortnite at
+   `https://example.com/fortnite` and open that page with the helper paired).
 
 ## 1. Real Discord desktop IPC
 
@@ -69,8 +80,8 @@ Record: pass/fail and any `publication_error` value shown in the footer.
 
 Repeat for each browser you support.
 
-1. In the app: **Settings > Advanced > Browser Helper > Open Browser Helper**
-   (or the `?` rail button > browser helper section). Click **Copy key**.
+1. In the app: **Settings > Browser Helper > Open Browser Helper** (or the
+   `?` rail button > browser helper section). Click **Copy key**.
    Confirm the key is never shown on screen.
 2. Open the browser extension page:
    - Chrome: `chrome://extensions`
@@ -87,8 +98,9 @@ Repeat for each browser you support.
    tab(s)".
 6. In the same browser, open `https://minecraft.net/` with the test preset
    enabled. Expected: the app matches the Website source and shows the preset.
-7. Close the tab. Expected: the website match clears within the bridge timeout
-   (75 s) or immediately on the next update.
+7. Close the tab. Expected: the website match clears after the short hold
+   window (about 4 s) on the next tab update, or within the bridge timeout
+   (75 s) if no update arrives.
 8. In the popup click **Clear**, then try a bad key (`0000`).
    Expected: no badge on the toolbar icon (empty, not `!`), error text in the
    popup, and `app.log` shows a 403 rejection with no key value.

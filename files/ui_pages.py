@@ -20,40 +20,18 @@ RAIL_W = 68
 FOOTER_H = 58
 
 TRIGGER_LABELS = {
-    "cloud": "Cloud gaming",
-    "desktop": "Desktop app",
-    "either": "Desktop or cloud",
-}
-TRIGGER_SHORT = {
-    "cloud": "Cloud gaming",
-    "desktop": "Desktop app",
-    "either": "Desktop or cloud",
-}
-SOURCE_LABELS_LOCAL = {
     "desktop": "Desktop app",
     "website": "Website",
     "either": "Either",
 }
+TRIGGER_SHORT = dict(TRIGGER_LABELS)
+SOURCE_LABELS_LOCAL = dict(TRIGGER_LABELS)
 SOURCE_ORDER = ["desktop", "website", "either"]
-
-BUILTIN_HELP = {
-    "fortnite_minimal": (
-        "Fortnite stream tab on Xbox Cloud Gaming (/play) or GeForce NOW. Idle catalog pages do not match. "
-        "Lyre.exe switches this preset to Fortnite with Lyre; both share one timer. Fortnite has top priority."
-    ),
-    "fortnite_lyre": (
-        "The same cloud Fortnite tabs as Fortnite, but shown while Lyre.exe is running. Both Fortnite presets "
-        "share one timer. Closing Lyre.exe switches back to Fortnite; Fortnite has top priority."
-    ),
-    "roblox_lyre": (
-        "RobloxPlayerBeta.exe while Lyre.exe is also running. Closing Lyre.exe clears Roblox presence but keeps "
-        "the timer; closing Roblox resets it. Fortnite stream tabs take priority."
-    ),
-}
 
 DETECTION_HELP = (
     "Desktop app matches while a process with this executable name is running. Website matches when the browser "
-    "helper reports an open tab whose address starts with this URL. Either matches whichever is found first. "
+    "helper reports an open tab whose address starts with this URL. Add more entries with +; any entry can match. "
+    "Either checks apps and sites. "
     "Detection runs continuously in the background and never changes which preset is selected here."
 )
 
@@ -74,7 +52,8 @@ def rail(scene, app, active: str, body_h: int, *, glassy: bool = False):
     scene.rect(0, 0, w, h, grad=grad, fill=(0, 0, 0, 0))
     scene.rect(w - 1, 0, 1, h, fill=line_col)
 
-    entries = [("overview", "home", "Overview"), ("presets", "presets", "Presets"), ("settings", "settings", "Settings")]
+    entries = [("overview", "home", "Overview"), ("presets", "presets", "Presets"),
+               ("helper", "globe", "Browser Helper"), ("settings", "settings", "Settings")]
     by = 18
     for key, icon_name, title in entries:
         hid = f"nav:{key}"
@@ -1044,8 +1023,8 @@ def build_presets(app, w: int, h: int) -> Scene:
 
     add_h = 38
     add_y = body_h - 20 - add_h
-    tip_body = ("Right-click a preset or click \u00d7 to delete it. Priority runs Fortnite, then Roblox with Lyre, "
-                "then custom presets in list order.")
+    tip_body = ("Right-click a preset or click \u00d7 to delete it. Priority follows list order: "
+                "the first enabled preset that matches wins.")
     tip_h = 12 + wrap_count("Tip \u2014 " + tip_body, 11.5, "regular", pw - 24) * 17.8 + 12
     tip_y = add_y - 10 - tip_h
     cards_bottom = tip_y - 12
@@ -1140,7 +1119,7 @@ def build_presets(app, w: int, h: int) -> Scene:
     clip_box = (mx - 8, body_top, mw + 16, max(10, foot_y - body_top))
     app._entry_clip = clip_box
     with scene.clip(*clip_box):
-        content_h = _presets_editor_content(scene, app, sel, draft, sx, sw, ctop - off, kind, is_builtin, integration)
+        content_h = _presets_editor_content(scene, app, sel, draft, sx, sw, ctop - off, is_builtin, integration)
     app._entry_clip = None
     max_off = max(0.0, content_h - viewport)
     app.scroll["editor"] = min(off, max_off)
@@ -1168,7 +1147,7 @@ def build_presets(app, w: int, h: int) -> Scene:
     return scene
 
 
-def _presets_editor_content(scene, app, sel, draft, sx, sw, top_y, kind, is_builtin, integration) -> float:
+def _presets_editor_content(scene, app, sel, draft, sx, sw, top_y, is_builtin, integration) -> float:
     """Editor scroll body. Registers input rects; returns the content height."""
     t = app.t
     light = is_light(app)
@@ -1270,88 +1249,74 @@ def _presets_editor_content(scene, app, sel, draft, sx, sw, top_y, kind, is_buil
     y += integ_h + gap
 
     # ---------- Detection Information
-    if is_builtin:
-        help_text = BUILTIN_HELP.get(kind, "Built-in detection is handled by the app.")
-        info_w = iw - 30
-        info_lines = wrap_count("Built-in: " + help_text, 12.5, "semibold", info_w)
-        box_h = 24 + info_lines * 20 + 2
-        det_h = 16 + label_col_h + 14 + box_h + 18
-        _panel(scene, app, sx, y, sw, det_h, tone="settings")
-        _section_header(scene, app, ix, y + 16, iw, "Detection Information", "Built-in triggers are fixed.")
-        iy = y + 16 + label_col_h + 14
-        if light:
-            grad = ((224, 242, 254, 170), (243, 240, 255, 170))
-            line = rgba(t["cyan"], 0.28)
-            body_col, bold_col = "#3d4560", "#1c2238"
-        else:
-            grad = ((103, 232, 249, 16), (167, 139, 250, 13))
-            line = rgba(t["cyan"], 0.20)
-            body_col, bold_col = "#9fa4c9", "#d4d8f7"
-        scene.rect(ix, iy, iw, box_h, r=14, grad=grad, outline=line, ow=1.0)
-        scene.rich(ix + 15, iy + 12, info_w, [("Built-in: ", "bold", bold_col), (help_text, "regular", body_col)],
-                   size=12.5, line_h=20)
-        y += det_h + gap
-    else:
-        source = str(draft.get("source_type") or "desktop").lower()
-        if source not in ("desktop", "website", "either"):
-            source = "desktop"
-        show_exe = source in ("desktop", "either")
-        show_url = source in ("website", "either")
-        src_items = [("source:desktop", "monitor", "Desktop app", source == "desktop", "Match a running desktop executable"),
-                     ("source:website", "cloud", "Website", source == "website", "Match an open browser tab on a website"),
-                     ("source:either", "activity", "Either", source == "either", "Match either the desktop app or the website")]
-        src_w = _seg_width(src_items)
-        title_w = tw("Detection Information", 13.5, "semibold", 0.1)
-        sub_max = iw - title_w - 12 - src_w - 14
-        fields_top = y + 16 + label_col_h + 14
-        side_by_side = show_exe and show_url and iw >= 520
-        fg = 14
-        if side_by_side:
-            fw = (iw - fg) / 2.0
-            exe_w, url_w = fw, fw
-            rows_h = 22 + 44
-        elif show_exe and show_url:
-            exe_w = url_w = iw
-            rows_h = (22 + 44) * 2 + 12
-        elif show_exe:
-            exe_w, url_w = iw, 0
-            rows_h = 22 + 44
-        else:
-            exe_w, url_w = 0, iw
-            rows_h = 22 + 44
-        exp_y = fields_top + rows_h + 16
-        help_lines = wrap_count(DETECTION_HELP, 11.5, "regular", iw) if app._detection_help_open else 0
-        help_h = (help_lines * 17.6 + 10) if app._detection_help_open else 0
-        det_h = 16 + label_col_h + 14 + rows_h + 16 + 18 + help_h + 16
-        _panel(scene, app, sx, y, sw, det_h, tone="settings")
-        _section_header(scene, app, ix, y + 16, iw, "Detection Information", "Pick how this preset is matched.", sub_max=sub_max)
-        _seg(scene, app, src_items, ix + iw - src_w, y + 10, h=36)
-        fy2 = fields_top
-        if show_exe:
-            brow_w = 78 if exe_w > 240 else 0
-            inp_w = (exe_w - brow_w - 8) if brow_w else exe_w
-            _field_label(scene, app, ix, fy2, "Application executable")
-            _input_box(scene, app, ix, fy2 + 22, inp_w, 44, key="exe", value=str(draft.get("app_path") or ""),
-                       placeholder="e.g. Minecraft.exe")
-            if brow_w:
-                button(scene, app, "browse-exe", ix + inp_w + 8, fy2 + 22, brow_w, 44, "Browse", style="ghost", r=12,
-                       size=12.5, glow=False)
-        if show_url:
-            ux = ix + exe_w + fg if side_by_side else ix
-            uy = fy2 if side_by_side else fy2 + ((22 + 44 + 12) if show_exe else 0)
-            _field_label(scene, app, ux, uy, "Website URL")
-            _input_box(scene, app, ux, uy + 22, url_w, 44, key="url", value=str(draft.get("website_url") or ""),
+    source = str(draft.get("source_type") or "desktop").lower()
+    if source not in ("desktop", "website", "either"):
+        source = "desktop"
+    show_exe = source in ("desktop", "either")
+    show_url = source in ("website", "either")
+    src_items = [("source:desktop", "monitor", "Desktop app", source == "desktop", "Match a running desktop executable"),
+                 ("source:website", "globe", "Website", source == "website", "Match an open browser tab on a website"),
+                 ("source:either", "activity", "Either", source == "either", "Match either the desktop app or the website")]
+    src_w = _seg_width(src_items)
+    title_w = tw("Detection Information", 13.5, "semibold", 0.1)
+    sub_max = iw - title_w - 12 - src_w - 14
+    fields_top = y + 16 + label_col_h + 14
+    apps = list(draft.get("app_paths") or [draft.get("app_path", "")])
+    sites = list(draft.get("website_urls") or [draft.get("website_url", "")])
+    row_height = 58
+    rows_h = (len(apps) * row_height + 42 if show_exe else 0) + (len(sites) * row_height + 42 if show_url else 0)
+    exp_y = fields_top + rows_h + 16
+    help_lines = wrap_count(DETECTION_HELP, 11.5, "regular", iw) if app._detection_help_open else 0
+    help_h = (help_lines * 17.6 + 10) if app._detection_help_open else 0
+    det_h = 16 + label_col_h + 14 + rows_h + 16 + 18 + help_h + 16
+    _panel(scene, app, sx, y, sw, det_h, tone="settings")
+    _section_header(scene, app, ix, y + 16, iw, "Detection Information", "Any listed app or site can activate this preset.", sub_max=sub_max)
+    _seg(scene, app, src_items, ix + iw - src_w, y + 10, h=36)
+    fy2 = fields_top
+    if show_exe:
+        _field_label(scene, app, ix, fy2, "Application executables")
+        fy2 += 22
+        for index, value in enumerate(apps):
+            key = "exe" if index == 0 else f"exe:{index}"
+            remove_w = 34 if len(apps) > 1 else 0
+            browse_w = 78 if iw > 260 else 0
+            input_w = iw - browse_w - (8 if browse_w else 0) - remove_w - (8 if remove_w else 0)
+            _input_box(scene, app, ix, fy2, input_w, 44, key=key, value=value, placeholder="e.g. Minecraft.exe")
+            if browse_w:
+                button(scene, app, "browse-exe" if index == 0 else f"browse-exe:{index}",
+                       ix + input_w + 8, fy2, browse_w, 44, "Browse", style="ghost", r=12, size=12, glow=False)
+            if remove_w:
+                button(scene, app, f"remove-detection:exe:{index}", ix + iw - remove_w, fy2, remove_w, 44,
+                       "−", style="ghost", r=12, size=20, glow=False)
+            fy2 += row_height
+        button(scene, app, "add-detection:exe", ix, fy2, 112, 34, "Add app", icon="plus", style="ghost",
+               r=10, size=12, glow=False)
+        fy2 += 42
+    if show_url:
+        _field_label(scene, app, ix, fy2, "Website URLs")
+        fy2 += 22
+        for index, value in enumerate(sites):
+            key = "url" if index == 0 else f"url:{index}"
+            remove_w = 34 if len(sites) > 1 else 0
+            input_w = iw - remove_w - (8 if remove_w else 0)
+            _input_box(scene, app, ix, fy2, input_w, 44, key=key, value=value,
                        placeholder="https://example.com/game")
-        hid = "toggle-detection-help"
-        label = "How detection works"
-        scene.icon("chevron-up" if app._detection_help_open else "chevron-down", ix, exp_y + 4, 12, t["mut"], 1.9)
-        scene.text(ix + 18, exp_y, label, 12, "semibold", "#b3b7d8" if not light else "#3b4257")
-        hw = tw(label, 12, "semibold") + 30
-        scene.hotspot(hid, ix - 4, exp_y - 5, hw, 24, radius=7, tooltip="Show or hide how detection works", focus=True)
-        focus_ring(scene, app, hid, ix - 2, exp_y - 3, hw - 4, 20, 6)
-        if app._detection_help_open:
-            scene.rich(ix, exp_y + 24, iw, [(DETECTION_HELP, "regular", t["mut"])], size=11.5, line_h=17.6)
-        y += det_h + gap
+            if remove_w:
+                button(scene, app, f"remove-detection:url:{index}", ix + iw - remove_w, fy2, remove_w, 44,
+                       "−", style="ghost", r=12, size=20, glow=False)
+            fy2 += row_height
+        button(scene, app, "add-detection:url", ix, fy2, 112, 34, "Add site", icon="plus", style="ghost",
+               r=10, size=12, glow=False)
+    hid = "toggle-detection-help"
+    label = "How detection works"
+    scene.icon("chevron-up" if app._detection_help_open else "chevron-down", ix, exp_y + 4, 12, t["mut"], 1.9)
+    scene.text(ix + 18, exp_y, label, 12, "semibold", "#b3b7d8" if not light else "#3b4257")
+    hw = tw(label, 12, "semibold") + 30
+    scene.hotspot(hid, ix - 4, exp_y - 5, hw, 24, radius=7, tooltip="Show or hide how detection works", focus=True)
+    focus_ring(scene, app, hid, ix - 2, exp_y - 3, hw - 4, 20, 6)
+    if app._detection_help_open:
+        scene.rich(ix, exp_y + 24, iw, [(DETECTION_HELP, "regular", t["mut"])], size=11.5, line_h=17.6)
+    y += det_h + gap
 
     if getattr(app, "editor_error", ""):
         err = str(app.editor_error)
@@ -1393,7 +1358,8 @@ SETTINGS_CATEGORIES = (
     ("general", "General", "Startup, tray, and behavior", "sliders", "STARTUP & TRAY", "Applies to your Windows account"),
     ("discord", "Discord", "Connection and reconnects", "activity", "DISCORD CONNECTION", "How the worker joins Discord"),
     ("appearance", "Appearance", "Theme and contrast", "palette", "APPEARANCE", "Stored locally in settings.json"),
-    ("advanced", "Advanced", "Config file and helper", "flask", "ADVANCED", "Local data folder and browser helper"),
+    ("helper", "Browser Helper", "Optional browser extension", "globe", "BROWSER HELPER", "Optional extension for website detection"),
+    ("advanced", "Advanced", "Config file and storage", "flask", "ADVANCED", "Local data folder"),
     ("updates", "Updates", "Version and installer", "info", "UPDATES", "Stays in your control"),
 )
 
@@ -1424,10 +1390,11 @@ SETTINGS_SECTIONS = {
     },
 }
 CATEGORY_SECTIONS = {
-    "general": ("startup", "discord", "appearance"),
+    "general": ("startup",),
     "discord": ("discord",),
     "appearance": ("appearance",),
-    "advanced": ("storage", "helper"),
+    "helper": ("helper",),
+    "advanced": ("storage",),
     "updates": ("updates",),
 }
 THEME_OPTIONS = (("dark", "Dark", "half"), ("light", "Light", "spark"), ("system", "System", "monitor"))
@@ -1439,8 +1406,8 @@ def build_settings(app, w: int, h: int) -> Scene:
     scene = Scene(w, h, app.theme, "settings")
     app._entry_clip = None
     body_h = h - FOOTER_H
-    rail(scene, app, "settings", body_h)
-    cat = app.settings_category if app.settings_category in CATEGORY_SECTIONS else "general"
+    cat = "helper" if app.current_view == "helper" else (app.settings_category if app.settings_category in CATEGORY_SECTIONS else "general")
+    rail(scene, app, "helper" if cat == "helper" else "settings", body_h)
 
     # ---------------- sidebar
     side_x, side_w = RAIL_W, 352
@@ -1728,7 +1695,7 @@ def _settings_section(scene, app, sec_key: str, x: float, y: float, w: float, pa
         st_text, st_col = "Not connected", t["amber"]
     sec_h = 16 + label_col_h + 10 + 58 + 10
     _panel(scene, app, x, y, w, sec_h, tone="settings")
-    _section_header(scene, app, ix, y + 16, iw, "Browser Helper", "Optional extension for website and cloud Fortnite detection.")
+    _section_header(scene, app, ix, y + 16, iw, "Browser Helper", "Optional extension for website detection.")
     ry = y + 16 + label_col_h + 10
     bh = 58
     scene.rect(ix, ry, iw, bh, r=12, fill=rgba((255, 255, 255), 0.025) if not light else rgba((24, 32, 64), 0.03),

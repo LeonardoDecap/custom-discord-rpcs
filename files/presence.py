@@ -466,9 +466,8 @@ class PresenceRuntime:
         target_key = self._target_key(preset, application_id, start, fields)
 
         if self.client is not None and str(self.client.client_id) != application_id:
-            # Switching between presets with different Application IDs (for
-            # example Fortnite minimal to Fortnite with Lyre) keeps the engine
-            # timer. Reconnect without waiting for a retry delay.
+            # A new Application ID (for example after toggling Default/Custom
+            # integration) reconnects without waiting for a retry delay.
             self._disconnect(clear=True)
             self._clear_published()
             self.last_update = 0.0

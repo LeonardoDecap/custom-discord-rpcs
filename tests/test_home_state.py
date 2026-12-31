@@ -70,7 +70,7 @@ class HomeSummaryTests(unittest.TestCase):
                 publication_error="TimeoutError",
                 preset="Fortnite",
                 matched_source="Website: Xbox Cloud Gaming - Fortnite tab",
-                reason="Lyre.exe is not running.",
+                reason="No enabled preset matched.",
                 timer_start=1000,
                 browser_connected=True,
                 tabs_count=3,
@@ -187,17 +187,17 @@ class HomeSummaryTests(unittest.TestCase):
         self.assertIn("Discord is open", summary["discord_detail"])
         self.assertNotEqual(summary["next_action"], "retry")
 
-    def test_roblox_without_lyre_reason_is_visible_while_idle(self):
+    def test_idle_reason_is_visible_when_nothing_matches(self):
         summary = home_summary(
             status(
                 preset="None",
-                reason="RobloxPlayerBeta.exe is running, but Lyre.exe is not running. No custom Roblox presence is shown without Lyre.",
+                reason="No enabled preset matched. Check the preset's Detection Information.",
             ),
             self.presets,
             now=1000.0,
         )
         self.assertEqual(summary["share_answer"], "Nothing right now")
-        self.assertIn("No custom Roblox presence is shown without Lyre", summary["share_detail"])
+        self.assertIn("No enabled preset matched", summary["share_detail"])
 
 
 class OverviewDashboardTests(unittest.TestCase):
@@ -209,7 +209,7 @@ class OverviewDashboardTests(unittest.TestCase):
             status(
                 discord="Connected",
                 preset="Fortnite with Lyre",
-                matched_source="Cloud tab: Xbox Cloud Gaming - Fortnite",
+                matched_source="Website: Xbox Cloud Gaming - Fortnite",
                 timer_start=1000,
                 browser_connected=True,
                 tabs_count=3,
@@ -240,7 +240,7 @@ class OverviewDashboardTests(unittest.TestCase):
             status(
                 discord="Disconnected",
                 preset="Fortnite",
-                matched_source="Cloud tab: GeForce NOW - Fortnite on GeForce NOW",
+                matched_source="Website: GeForce NOW - Fortnite on GeForce NOW",
                 timer_start=1000,
                 browser_connected=True,
                 tabs_count=2,
@@ -339,7 +339,7 @@ class OverviewDashboardTests(unittest.TestCase):
                 status(
                     discord=discord_raw,
                     preset="Fortnite",
-                    matched_source="Cloud tab: GeForce NOW - Fortnite",
+                    matched_source="Website: GeForce NOW - Fortnite",
                     publication_error="TimeoutError",
                 ),
                 self.presets,
@@ -419,15 +419,15 @@ class PresetCardViewTests(unittest.TestCase):
         roblox_card = preset_card_view(roblox)
         self.assertEqual(fortnite_card["name"], "Fortnite")
         self.assertEqual(fortnite_card["status_label"], "Enabled")
-        self.assertEqual(fortnite_card["trigger_label"], "Cloud gaming")
+        self.assertEqual(fortnite_card["trigger_label"], "Website")
         self.assertEqual(roblox_card["name"], "Roblox with Lyre")
         self.assertEqual(roblox_card["trigger_label"], "Desktop app")
 
     def test_custom_cards_map_source_types_and_disabled_state(self):
         cases = (
             ("desktop", "Desktop app", "Enabled"),
-            ("website", "Cloud gaming", "Enabled"),
-            ("either", "Desktop or cloud", "Disabled"),
+            ("website", "Website", "Enabled"),
+            ("either", "Either", "Disabled"),
         )
         for source_type, trigger_label, status_label in cases:
             preset = support.custom_preset(
@@ -449,7 +449,7 @@ class PresetCardViewTests(unittest.TestCase):
             [preset["id"] for preset in self.presets],
         )
         self.assertEqual(cards[-1]["status_label"], "Disabled")
-        self.assertEqual(cards[-1]["trigger_label"], "Desktop or cloud")
+        self.assertEqual(cards[-1]["trigger_label"], "Either")
 
 
 if __name__ == "__main__":

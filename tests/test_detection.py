@@ -6,7 +6,6 @@ from pathlib import Path
 import support
 from detection import (
     ValidationError,
-    cloud_fortnite_service,
     exe_basename,
     host_matches,
     match_preset,
@@ -111,55 +110,115 @@ class WebsiteMatchingTests(unittest.TestCase):
         self.assertFalse(website_match(rule, "not a url"))
 
 
-class CloudFortniteTests(unittest.TestCase):
-    def test_geforce_fortnite_matches(self):
-        cases = [
-            tab("https://play.geforcenow.com/", "Fortnite on GeForce NOW"),
-            tab("https://play.geforcenow.com/games", "Play Fortnite | NVIDIA GeForce NOW"),
-            tab("https://play.geforcenow.com/games?cmsId=100013311", "NVIDIA GeForce NOW"),
-            tab("https://play.geforcenow.com/games?game-id=46bfab06-d864-465d-9e56-2d9e45cdee0a", "NVIDIA GeForce NOW"),
-            tab("https://play.geforcenow.com/games?shortName=fortnite_gfn_pc", "NVIDIA GeForce NOW"),
-            tab("https://play.geforcenow.com/fortnite", "NVIDIA GeForce NOW"),
-        ]
-        for item in cases:
-            self.assertEqual(cloud_fortnite_service(item), "GeForce NOW", item)
+def _builtin(preset_id: str) -> dict:
+    return next(p for p in support.default_presets() if p["id"] == preset_id)
 
-    def test_geforce_idle_catalog_and_other_games_do_not_match(self):
-        cases = [
-            tab("https://play.geforcenow.com/", "NVIDIA GeForce NOW"),
-            tab("https://play.geforcenow.com/games", "NVIDIA GeForce NOW"),
-            tab("https://play.geforcenow.com/mall", "NVIDIA GeForce NOW"),
-            tab("https://play.geforcenow.com/games?cmsId=999", "NVIDIA GeForce NOW"),
-            tab("https://play.geforcenow.com/", "Apex Legends on GeForce NOW"),
-            tab("https://play.geforcenow.com/", "Fortnite Festival on GeForce NOW"),
-            tab("https://play.geforcenow.com/", "LEGO Fortnite on GeForce NOW"),
-            tab("https://play.geforcenow.com.example.org/fortnite", "Fortnite on GeForce NOW"),
-            tab("http://play.geforcenow.com/fortnite", "Fortnite on GeForce NOW"),
-        ]
-        for item in cases:
-            self.assertIsNone(cloud_fortnite_service(item), item)
 
-    def test_xbox_fortnite_matches(self):
-        cases = [
-            tab("https://www.xbox.com/en-US/play/games/fortnite/bt5p2x999vh2", "Xbox Cloud Gaming"),
-            tab("https://www.xbox.com/en-US/play/games/fortnite/anything", "Xbox Cloud Gaming"),
-            tab("https://www.xbox.com/en-US/play", "Fortnite | Xbox Cloud Gaming"),
-            tab("https://play.xbox.com/play/fortnite", "Fortnite"),
-        ]
-        for item in cases:
-            self.assertEqual(cloud_fortnite_service(item), "Xbox Cloud Gaming", item)
+class MultipleDetectionTests(unittest.TestCase):
+    def test_any_app_matches_and_first_match_is_reported(self):
+        preset = custom_preset(source_type="desktop", app_path="First.exe")
+        preset["app_paths"] = ["First.exe", "Second.exe"]
+        checked = validate_preset(preset)
+        self.assertEqual(checked["app_paths"], ["First.exe", "Second.exe"])
+        self.assertFalse(match_preset(checked, {"other.exe"}, [], True).matched)
+        result = match_preset(checked, {"second.exe"}, [], True)
+        self.assertTrue(result.matched)
+        self.assertIn("Second.exe", result.source_label)
 
-    def test_xbox_idle_and_other_games_do_not_match(self):
-        cases = [
+    def test_any_site_matches_and_invalid_second_site_is_rejected(self):
+        preset = custom_preset(source_type="website", website_url="https://example.com/first")
+        preset["website_urls"] = ["https://example.com/first", "https://another.example/game"]
+        checked = validate_preset(preset)
+        self.assertTrue(match_preset(checked, set(), [tab("https://another.example/game/play")], True).matched)
+        self.assertFalse(match_preset(checked, set(), [tab("https://another.example/game/play")], False).matched)
+        preset["website_urls"][1] = "not a URL"
+        with self.assertRaises(ValidationError):
+            validate_preset(preset)
+
+    def test_either_matches_any_app_or_site(self):
+        preset = custom_preset(source_type="either", app_path="First.exe", website_url="https://first.example")
+        preset["app_paths"] = ["First.exe", "Second.exe"]
+        preset["website_urls"] = ["https://first.example", "https://second.example"]
+        checked = validate_preset(preset)
+        self.assertTrue(match_preset(checked, {"second.exe"}, [], False).matched)
+        self.assertTrue(match_preset(checked, set(), [tab("https://second.example")], True).matched)
+        self.assertFalse(match_preset(checked, set(), [], True).matched)
+
+
+class BuiltinRuleTests(unittest.TestCase):
+    def test_fortnite_builtin_matches_only_its_configured_url(self):
+        preset = _builtin("builtin-fortnite-minimal")
+        matching = [
+            tab("https://www.xbox.com/en-US/play/games/fortnite/bt5p2x999vh2", "Fortnite | Xbox Cloud Gaming"),
+            tab("https://www.xbox.com/en-US/play/games/fortnite/bt5p2x999vh2?x=1", "Fortnite | Xbox Cloud Gaming"),
+        ]
+        for item in matching:
+            self.assertTrue(match_preset(preset, set(), [item], True).matched, item)
+        non_matching = [
             tab("https://www.xbox.com/en-US/play", "Xbox Cloud Gaming"),
-            tab("https://www.xbox.com/en-US/", "Fortnite | Xbox Cloud Gaming"),
+            tab("https://www.xbox.com/en-US/play/games/fortnite", "Fortnite catalog"),
             tab("https://www.xbox.com/en-US/play/games/apex-legends/abc", "Apex Legends | Xbox Cloud Gaming"),
-            tab("https://www.xbox.com/en-US/play", "Fortnite Festival | Xbox Cloud Gaming"),
-            tab("https://www.xbox.com/en-US/play", "LEGO Fortnite | Xbox Cloud Gaming"),
-            tab("https://xbox.com.example.org/play", "Fortnite | Xbox Cloud Gaming"),
+            tab("https://play.geforcenow.com/fortnite", "Fortnite on GeForce NOW"),
+            tab("https://xbox.com.example.org/en-US/play/games/fortnite/bt5p2x999vh2", "Fortnite"),
         ]
-        for item in cases:
-            self.assertIsNone(cloud_fortnite_service(item), item)
+        for item in non_matching:
+            self.assertFalse(match_preset(preset, set(), [item], True).matched, item)
+
+    def test_fortnite_lyre_builtin_matches_only_its_configured_url(self):
+        preset = _builtin("builtin-fortnite-lyre")
+        matching = [
+            tab("https://play.geforcenow.com/fortnite", "Fortnite on GeForce NOW"),
+            tab("https://play.geforcenow.com/fortnite/play", "Fortnite on GeForce NOW"),
+        ]
+        for item in matching:
+            self.assertTrue(match_preset(preset, set(), [item], True).matched, item)
+        non_matching = [
+            tab("https://play.geforcenow.com/games?cmsId=100013311", "NVIDIA GeForce NOW"),
+            tab("https://play.geforcenow.com/games", "Play Fortnite | NVIDIA GeForce NOW"),
+            tab("https://play.geforcenow.com/fortnite-festival", "Fortnite Festival"),
+            tab("https://play.geforcenow.com.example.org/fortnite", "Fortnite on GeForce NOW"),
+            tab("https://www.xbox.com/en-US/play/games/fortnite/bt5p2x999vh2", "Xbox Cloud Gaming"),
+        ]
+        for item in non_matching:
+            self.assertFalse(match_preset(preset, set(), [item], True).matched, item)
+
+    def test_roblox_builtin_matches_desktop_process_without_lyre(self):
+        preset = _builtin("builtin-roblox-lyre")
+        self.assertTrue(match_preset(preset, {"robloxplayerbeta.exe"}, [], True).matched)
+        self.assertTrue(match_preset(preset, {"robloxplayerbeta.exe", "lyre.exe"}, [], True).matched)
+        self.assertFalse(match_preset(preset, {"lyre.exe"}, [], True).matched)
+
+    def test_builtin_rules_are_editable(self):
+        preset = _builtin("builtin-fortnite-minimal")
+        edited = dict(preset, source_type="website", website_url="https://example.com/my-game")
+        self.assertTrue(validate_preset(edited))
+        self.assertTrue(
+            match_preset(edited, set(), [tab("https://example.com/my-game/play", "My Game")], True).matched
+        )
+        self.assertFalse(
+            match_preset(
+                edited,
+                set(),
+                [tab("https://www.xbox.com/en-US/play/games/fortnite/bt5p2x999vh2", "Fortnite")],
+                True,
+            ).matched
+        )
+        desktop = dict(preset, source_type="desktop", app_path="MyGame.exe", website_url="")
+        self.assertTrue(match_preset(desktop, {"mygame.exe"}, [], True).matched)
+        both = dict(
+            preset,
+            source_type="either",
+            app_path="MyGame.exe",
+            website_url="https://example.com/my-game",
+        )
+        self.assertTrue(match_preset(both, {"mygame.exe"}, [], True).matched)
+        self.assertTrue(match_preset(both, set(), [tab("https://example.com/my-game", "My Game")], True).matched)
+        disabled_draft = dict(preset, enabled=False, source_type="website", website_url="")
+        self.assertEqual(validate_preset(disabled_draft)["website_url"], "")
+        with self.assertRaises(ValidationError):
+            validate_preset(dict(preset, source_type="website", website_url=""))
+        with self.assertRaises(ValidationError):
+            validate_preset(dict(preset, source_type="builtin"))
 
 
 class ValidationTests(unittest.TestCase):
@@ -167,13 +226,19 @@ class ValidationTests(unittest.TestCase):
         presets = support.default_presets()
         cleaned = validate_preset(presets[0])
         self.assertEqual(cleaned["kind"], "fortnite_minimal")
+        self.assertEqual(cleaned["source_type"], "website")
         for preset in presets:
             validate_preset(preset)
+            self.assertIn(preset["source_type"], ("desktop", "website", "either"))
         self.assertEqual(len(presets), 4)
+        self.assertTrue(all(p["source_type"] != "builtin" for p in presets))
         minecraft = next(p for p in presets if p["id"] == "minecraft-test")
         self.assertFalse(minecraft["enabled"])
         self.assertEqual(minecraft["source_type"], "either")
         self.assertEqual(minecraft["website_url"], "https://minecraft.net/")
+        roblox = next(p for p in presets if p["id"] == "builtin-roblox-lyre")
+        self.assertEqual(roblox["source_type"], "desktop")
+        self.assertEqual(roblox["app_path"], "RobloxPlayerBeta.exe")
         joined = str(presets).lower()
         self.assertNotIn("discord.gg", joined)
         self.assertNotIn("d:/rpc", joined)
@@ -282,7 +347,7 @@ class PresetMatchTests(unittest.TestCase):
         self.assertFalse(none.matched)
         self.assertIn("Neither source matched", none.reason)
 
-    def test_cloud_idle_pages_do_not_activate(self):
+    def test_idle_catalog_pages_do_not_activate_default_presets(self):
         presets = support.default_presets()
         tabs = [
             tab("https://play.geforcenow.com/games", "NVIDIA GeForce NOW", 1),
@@ -292,18 +357,22 @@ class PresetMatchTests(unittest.TestCase):
         for preset in presets[:2]:
             result = match_preset(preset, set(), tabs, True)
             self.assertFalse(result.matched)
-            self.assertIn("Idle catalog pages do not match", result.reason)
+            self.assertIn("No open tab matches", result.reason)
+            self.assertIn("Checked 3 tab(s)", result.reason)
 
-    def test_roblox_requires_lyre_for_match_text(self):
+    def test_roblox_builtin_matches_with_or_without_lyre(self):
         roblox = next(p for p in support.default_presets() if p["kind"] == "roblox_lyre")
         with_lyre = match_preset(
             roblox, {"robloxplayerbeta.exe", "lyre.exe"}, [], True
         )
         self.assertTrue(with_lyre.matched)
-        self.assertIn("Lyre.exe", with_lyre.source_label)
+        self.assertEqual(with_lyre.source_label, "Desktop app: RobloxPlayerBeta.exe")
         without = match_preset(roblox, {"robloxplayerbeta.exe"}, [], True)
-        self.assertFalse(without.matched)
-        self.assertIn("No custom Roblox presence", without.reason)
+        self.assertTrue(without.matched)
+        self.assertEqual(without.source_label, "Desktop app: RobloxPlayerBeta.exe")
+        missing = match_preset(roblox, {"lyre.exe"}, [], True)
+        self.assertFalse(missing.matched)
+        self.assertIn("RobloxPlayerBeta.exe is not running", missing.reason)
 
 
 if __name__ == "__main__":

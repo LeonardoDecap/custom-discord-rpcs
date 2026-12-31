@@ -87,52 +87,99 @@ class PresenceRuntimeTests(unittest.TestCase):
         self.assertIsNone(runtime.client)
         self.assertEqual(runtime.discord, "Disconnected")
 
-    def test_lyre_switch_reconnects_with_same_start(self):
+    def test_switching_presets_reconnects_with_new_timer_and_fields(self):
+        first = custom_preset(
+            id="first",
+            name="First Preset",
+            kind="custom",
+            source_type="desktop",
+            app_path="GameA.exe",
+            website_url="",
+            details="",
+            state="",
+            application_id="111111111111111111",
+            large_image="",
+            small_image="",
+            buttons=[],
+            integration="custom",
+        )
+        second = custom_preset(
+            id="second",
+            name="Second Preset",
+            kind="custom",
+            source_type="website",
+            app_path="",
+            website_url="https://minecraft.net/",
+            details="Details B",
+            state="State B",
+            application_id="222222222222222222",
+            large_image="cover_b",
+            small_image="",
+            buttons=[{"label": "Get", "url": "https://example.com/"}],
+            integration="custom",
+        )
+        tab = support.tab("https://minecraft.net/", "Minecraft", 1)
         factory = FakeFactory()
         runtime = PresenceRuntime(client_factory=factory, discord_probe=no_discord)
-        runtime.tick(1000.0, self.presets, set(), [FORTNITE_XBOX], True, False)
-        first = factory.clients[0]
-        runtime.tick(1010.0, self.presets, {"lyre.exe"}, [FORTNITE_XBOX], True, False)
-        self.assertEqual(first.cleared, 1)
-        self.assertEqual(first.closed, 1)
+        result = runtime.tick(1000.0, [first, second], {"gamea.exe"}, [tab], True, False)
+        self.assertEqual(result.preset["name"], "First Preset")
+        first_client = factory.clients[0]
+        self.assertEqual(first_client.client_id, "111111111111111111")
+        self.assertEqual(first_client.updates[0]["start"], 1000)
+
+        # Reordering makes the other preset win. It reconnects with its own
+        # Application ID, its own fields, and a fresh timer.
+        runtime.tick(1010.0, [second, first], {"gamea.exe"}, [tab], True, False)
+        self.assertEqual(first_client.cleared, 1)
+        self.assertEqual(first_client.closed, 1)
         self.assertEqual(len(factory.clients), 2)
-        second = factory.clients[1]
-        self.assertEqual(second.client_id, "1578510299869216919")
-        fields = second.updates[0]
-        self.assertEqual(fields["start"], 1000)
-        self.assertEqual(fields["details"], "Clipping Fortnite")
-        self.assertEqual(fields["state"], "with Lyre")
-        self.assertEqual(fields["small_image"], "lyre_icon")
-        self.assertEqual(fields["large_image"], "fortnite_cover")
-        self.assertEqual(fields["buttons"][0]["label"], "Get Fortnite")
+        second_client = factory.clients[1]
+        self.assertEqual(second_client.client_id, "222222222222222222")
+        fields = second_client.updates[0]
+        self.assertEqual(fields["start"], 1010)
+        self.assertEqual(fields["details"], "Details B")
+        self.assertEqual(fields["state"], "State B")
+        self.assertEqual(fields["large_image"], "cover_b")
+        self.assertEqual(fields["buttons"][0]["label"], "Get")
         self.assertNotIn("discord.gg", str(fields).lower())
 
-        # Back to minimal keeps the original timer.
-        runtime.tick(1020.0, self.presets, set(), [FORTNITE_XBOX], True, False)
-        self.assertEqual(second.cleared, 1)
-        self.assertEqual(len(factory.clients), 3)
-        self.assertEqual(factory.clients[2].updates[0]["start"], 1000)
+        # Staying on the same preset keeps the timer and the client.
+        runtime.tick(1020.0, [second, first], {"gamea.exe"}, [tab], True, False)
+        self.assertEqual(len(factory.clients), 2)
+        self.assertEqual(second_client.updates[0]["start"], 1010)
 
-    def test_roblox_without_lyre_clears_and_preserves_timer(self):
+        # Reordering back starts a new session for the first preset.
+        runtime.tick(1030.0, [first, second], {"gamea.exe"}, [tab], True, False)
+        self.assertEqual(second_client.cleared, 1)
+        self.assertEqual(len(factory.clients), 3)
+        self.assertEqual(factory.clients[2].updates[0]["start"], 1030)
+
+    def test_dropout_within_hold_keeps_presence_then_long_loss_clears(self):
         factory = FakeFactory()
         runtime = PresenceRuntime(client_factory=factory, discord_probe=no_discord)
-        runtime.tick(2000.0, self.presets, {"robloxplayerbeta.exe", "lyre.exe"}, [], True, False)
+        runtime.tick(2000.0, self.presets, set(), [FORTNITE_XBOX], True, False)
         client = factory.clients[0]
-        self.assertEqual(client.client_id, "1579294702530728066")
-        self.assertEqual(client.updates[0]["details"], "Clipping Roblox")
+        self.assertEqual(client.client_id, "1578202618239393863")
+        self.assertEqual(runtime.engine.group_starts.get("preset:builtin-fortnite-minimal"), 2000)
 
-        # Lyre closes: presence clears, no new client, timer kept in engine.
-        runtime.tick(2010.0, self.presets, {"robloxplayerbeta.exe"}, [], True, False)
+        # A short gap is held: presence stays up with the same timer.
+        held = runtime.tick(2002.0, self.presets, set(), [], True, False)
+        self.assertEqual(held.preset["name"], "Fortnite")
+        self.assertEqual(held.start, 2000)
+        self.assertEqual(client.cleared, 0)
+
+        # The tab stays closed past the hold window: clear and reset the timer.
+        runtime.tick(2010.0, self.presets, set(), [], True, False)
         self.assertEqual(client.cleared, 1)
         self.assertEqual(client.closed, 1)
         self.assertIsNone(runtime.client)
         self.assertEqual(runtime.discord, "Disconnected")
-        self.assertEqual(runtime.engine.group_starts.get("roblox"), 2000)
+        self.assertNotIn("preset:builtin-fortnite-minimal", runtime.engine.group_starts)
 
-        # Lyre returns: reconnects with same timer.
-        runtime.tick(2020.0, self.presets, {"robloxplayerbeta.exe", "lyre.exe"}, [], True, False)
+        # The tab returns: a fresh session starts a new timer.
+        runtime.tick(2020.0, self.presets, set(), [FORTNITE_XBOX], True, False)
         self.assertEqual(len(factory.clients), 2)
-        self.assertEqual(factory.clients[1].updates[0]["start"], 2000)
+        self.assertEqual(factory.clients[1].updates[0]["start"], 2020)
 
     def test_pause_clears_and_resume_keeps_timer(self):
         factory = FakeFactory()
@@ -205,7 +252,7 @@ class PresenceRuntimeTests(unittest.TestCase):
         closed = runtime.tick(4110.0, self.presets, set(), [], True, False)
         self.assertIsNone(closed.preset)
         self.assertEqual(runtime.discord, "Disconnected")
-        self.assertNotIn("fortnite", runtime.engine.group_starts)
+        self.assertEqual(runtime.engine.group_starts, {})
         calls_after_close = len(factory.calls)
         runtime.tick(4115.0, self.presets, set(), [], True, False)
         self.assertEqual(len(factory.calls), calls_after_close)

@@ -447,10 +447,13 @@ def _icon_ops(name: str):
         pen.rrect(3.5, 11.5, 17, 8.5, 1.6)
 
     def settings(pen):
+        points = []
+        for i in range(32):
+            angle = 2 * math.pi * i / 32 - math.pi / 2
+            radius = 10 if i % 4 in (0, 1) else 7.4
+            points.append((12 + radius * math.cos(angle), 12 + radius * math.sin(angle)))
+        pen.line(points + [points[0]])
         pen.circle(12, 12, 3.2)
-        for a in range(0, 360, 45):
-            ra = math.radians(a)
-            pen.line([(12 + 6.3 * math.cos(ra), 12 + 6.3 * math.sin(ra)), (12 + 8.7 * math.cos(ra), 12 + 8.7 * math.sin(ra))])
 
     def help_(pen):
         pen.circle(12, 12, 8.5)
@@ -533,6 +536,11 @@ def _icon_ops(name: str):
         pen.line([(10, 4), (10, 9), (5.5, 17), (5.8, 18.8), (7.5, 20), (16.5, 20), (18.2, 18.8), (18.5, 17), (14, 9), (14, 4)])
         pen.line([(8, 15), (16, 15)])
 
+    def globe(pen):
+        pen.circle(12, 12, 8.5)
+        pen.line([(3.5, 12), (20.5, 12)])
+        pen.d.ellipse(pen.box(7.8, 3.5, 16.2, 20.5), outline=pen.color, width=pen.w)
+
     def folder(pen):
         poly(pen, [(3.5, 17.2), (3.5, 6.2), (4.7, 5), (8.3, 5), (10.3, 7.2), (18.3, 7.2), (19.5, 8.4), (19.5, 17.2), (18.3, 18.4), (4.7, 18.4)], close=True)
 
@@ -614,6 +622,7 @@ def _icon_ops(name: str):
         "palette": palette,
         "half": half,
         "flask": flask,
+        "globe": globe,
         "folder": folder,
         "copy": copy,
         "external": external,
@@ -916,7 +925,7 @@ class Scene:
         patch, width, ascent, descent, pad = _text_patch(text, float(size), weight, col, float(spacing), bool(mono))
         line_h = size * 1.34
         ha, va = anchor[0], anchor[1] if len(anchor) > 1 else "t"
-        if ha == "c":
+        if ha in ("c", "m"):
             left = x - width / 2.0
         elif ha == "r":
             left = x - width

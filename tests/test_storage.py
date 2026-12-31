@@ -10,6 +10,23 @@ from support import custom_preset
 
 
 class StorageTests(unittest.TestCase):
+    def test_schema_three_to_four_preserves_user_edits(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            preset = custom_preset(source_type="either", app_path="One.exe", website_url="https://one.example")
+            preset["name"] = "Keep my name"
+            original = {"version": 3, "presets": [preset]}
+            (folder / "presets.json").write_text(json.dumps(original), encoding="utf-8")
+            cleaned = storage.load_presets(folder)
+            self.assertEqual(cleaned[0]["name"], "Keep my name")
+            self.assertEqual(cleaned[0]["app_paths"], ["One.exe"])
+            self.assertEqual(cleaned[0]["website_urls"], ["https://one.example"])
+            self.assertEqual(json.loads((folder / "presets.json.v3.bak").read_text()), original)
+            cleaned[0]["app_paths"].append("Two.exe")
+            cleaned[0]["website_urls"].append("https://two.example")
+            storage.save_presets(folder, cleaned)
+            self.assertEqual(storage.load_presets(folder)[0]["app_paths"], ["One.exe", "Two.exe"])
+
     def test_first_run_seeds_defaults_and_pairing_key(self):
         with tempfile.TemporaryDirectory() as temp:
             data_dir = Path(temp)
@@ -38,13 +55,68 @@ class StorageTests(unittest.TestCase):
         first = storage.load_default_presets()
         self.assertEqual([p["kind"] for p in first],
                          ["fortnite_minimal", "fortnite_lyre", "roblox_lyre", "custom"])
-        self.assertEqual([p["id"] for p in first if p.get("source_type") == "builtin"],
+        self.assertEqual([p["id"] for p in first if p.get("kind") != "custom"],
                          ["builtin-fortnite-minimal", "builtin-fortnite-lyre", "builtin-roblox-lyre"])
+        for preset in first:
+            self.assertIn(preset["source_type"], ("desktop", "website", "either"))
+        minimal = first[0]
+        self.assertEqual(minimal["source_type"], "website")
+        self.assertTrue(minimal["website_url"])
+        roblox = first[2]
+        self.assertEqual(roblox["source_type"], "desktop")
+        self.assertEqual(roblox["app_path"], "RobloxPlayerBeta.exe")
         first[0]["name"] = "Mutated"
         first[0]["buttons"].append({"label": "x", "url": "https://example.com/"})
         second = storage.load_default_presets()
         self.assertEqual(second[0]["name"], "Fortnite")
         self.assertEqual(len(second[0]["buttons"]), 0)
+
+    def test_schema_2_builtins_get_editable_rules_without_touching_user_data(self):
+        with tempfile.TemporaryDirectory() as temp:
+            data_dir = Path(temp)
+            v2_builtins = []
+            for preset in storage.load_default_presets():
+                if preset["kind"] == "custom":
+                    v2_builtins.append(preset)
+                    continue
+                old = dict(preset)
+                old["source_type"] = "builtin"
+                old["app_path"] = ""
+                old["website_url"] = ""
+                old.pop("integration", None)
+                v2_builtins.append(old)
+            edited = dict(v2_builtins[0])
+            edited["name"] = "My Renamed Fortnite"
+            edited["details"] = "Custom details kept"
+            custom = custom_preset(id="custom-keep", name="My Custom Preset", website_url="https://example.com/keep")
+            payload = {"version": 2, "presets": [edited] + v2_builtins[1:] + [custom]}
+            (data_dir / "presets.json").write_text(json.dumps(payload), encoding="utf-8")
+
+            presets = storage.load_presets(data_dir)
+            self.assertEqual(len(presets), 5)
+            upgraded = presets[0]
+            self.assertEqual(upgraded["name"], "My Renamed Fortnite")
+            self.assertEqual(upgraded["details"], "Custom details kept")
+            self.assertEqual(upgraded["source_type"], "website")
+            self.assertEqual(
+                upgraded["website_url"],
+                "https://www.xbox.com/en-US/play/games/fortnite/bt5p2x999vh2",
+            )
+            self.assertEqual(upgraded["integration"], "default")
+            soaked = next(p for p in presets if p["id"] == "builtin-fortnite-lyre")
+            self.assertEqual(soaked["source_type"], "website")
+            self.assertEqual(soaked["website_url"], "https://play.geforcenow.com/fortnite")
+            roblox = next(p for p in presets if p["id"] == "builtin-roblox-lyre")
+            self.assertEqual(roblox["source_type"], "desktop")
+            self.assertEqual(roblox["app_path"], "RobloxPlayerBeta.exe")
+            kept = next(p for p in presets if p["id"] == "custom-keep")
+            self.assertEqual(kept["website_url"], "https://example.com/keep")
+            self.assertTrue((data_dir / "presets.json.v2.bak").is_file())
+            raw = json.loads((data_dir / "presets.json").read_text(encoding="utf-8"))
+            self.assertEqual(raw["version"], storage.PRESETS_SCHEMA_VERSION)
+            self.assertEqual([p["id"] for p in raw["presets"]], [p["id"] for p in payload["presets"]])
+            # Second load is stable and does not migrate again.
+            self.assertEqual(storage.load_presets(data_dir), presets)
 
     def test_new_key_is_random_per_data_folder(self):
         with tempfile.TemporaryDirectory() as one, tempfile.TemporaryDirectory() as two:

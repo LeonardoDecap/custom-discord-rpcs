@@ -7,18 +7,23 @@
   Detection**, and **Open Presets**. A `DRAFT` badge marks unsaved edits.
 - **Presets:** compact cards on the left and an editor on the right with
   **Basic Information**, **Discord Integration**, and **Detection
-  Information**. Built-in presets can switch between `Default` (locked app ID
-  and artwork) and `Custom`. `Save` and `Test Detection` stay at the bottom.
-  List order is priority for custom presets. Presets without local artwork
-  show a monogram tile.
+  Information**. Every preset, built-ins included, has editable detection:
+  choose **Desktop app**, **Website**, or **Either**, then add executables
+  (**Browse** picks them) and/or website URLs. Built-ins keep their `BUILT-IN`
+  badge and can switch between `Default` (locked app ID and artwork) and
+  `Custom`. `Save` and `Test Detection` stay at the bottom. List order is
+  priority: the first enabled matching preset wins. Presets without local
+  artwork show a monogram tile.
+- **Browser Helper:** the globe in the main left rail opens the connection
+  status and **Open Browser Helper** dialog.
 - **Settings:** **General** (launch on Windows sign-in, start minimized to
   tray, close button minimizes to tray, notify when a preset activates),
   **Discord** (reconnect automatically, open Discord when it is not running),
-  **Appearance** (Dark / Light / System), **Advanced** (config location,
-  data folder with **Open folder**, logs folder with **Open logs folder**,
-  browser helper status with **Open Browser Helper**, **Reset all settings**,
-  **Uninstall app**), and **Updates** (automatic update checks, update
-  status, **Check for updates**, **Update now**).
+  **Appearance** (Dark / Light / System), **Advanced** (config location, data folder with
+  **Open folder**, logs folder with **Open logs folder**), and **Updates**
+  (automatic update checks, update status, **Check for updates**, **Update
+  now**). **Reset all settings** and **Uninstall app** are at the bottom of the
+  Settings sidebar.
 - **Footer:** a live status pill (for example `Discord connected · Sharing
   Fortnite`), **Pause / Resume**, and **Quit**. Pause clears presence and keeps
   timers; Resume reconnects with the same timer. Quit clears presence, stops
@@ -42,7 +47,10 @@
   `https://minecraft.net/` with the browser helper paired.
 - To make your own preset: **+ Add Preset**, fill in the name, Discord
   Application ID, and trigger (desktop app, website, or either), then **Save**.
-  Use **Test Detection** to check the trigger before saving.
+  Use **Add app** or **Add site** to add more detection entries; any listed
+  executable or website can activate the preset. The minus button removes an
+  entry. **Either** checks both lists. Use **Test Detection** to check before
+  saving.
 - Custom presets need a Discord Application ID with artwork. The **Connect
   Rich Presence** dialog (`?` in the left rail) explains the four one-time
   steps and opens the Discord Developer Portal.
@@ -80,23 +88,35 @@
 
 ## Built-in presets and matching rules
 
-Built-in presets:
+Built-in presets ship enabled, with the same editable **Detection
+Information** as custom presets:
 
-- **Fortnite** (minimal): cloud Fortnite tab, `Lyre.exe` not running.
-- **Fortnite with Lyre**: cloud Fortnite tab and `Lyre.exe` running. Details
-  `Clipping Fortnite`, state `with Lyre`, cover + small icon, public button.
-- **Roblox with Lyre**: `RobloxPlayerBeta.exe` and `Lyre.exe` running, no
-  Fortnite tab. Details `Clipping Roblox`, state `with Lyre`, cover + small
-  icon, public button.
-- **Roblox without Lyre:** presence clears, the Roblox timer is kept while
-  Roblox stays open, and the timer resumes when Lyre returns.
+- **Fortnite**: Website source,
+  `https://www.xbox.com/en-US/play/games/fortnite/bt5p2x999vh2`. Default app
+  ID and artwork.
+- **Fortnite with Lyre**: Website source,
+  `https://play.geforcenow.com/fortnite`. Details `Clipping Fortnite`, state
+  `with Lyre`, cover + small icon, public button.
+- **Roblox with Lyre**: Desktop app source, `RobloxPlayerBeta.exe`. Details
+  `Clipping Roblox`, state `with Lyre`, cover + small icon, public button.
 - **Minecraft (test preset):** ships disabled. Source type `Either`, desktop
   `Minecraft.exe`, website `https://minecraft.net/`.
-- **Priority:** Fortnite beats Roblox and all custom presets. Roblox with Lyre
-  beats custom presets. Custom presets follow list order.
-- **Timers:** switching Fortnite minimal to Fortnite with Lyre (or back) keeps
-  the same timer. Switching games starts a separate timer. Closing the last
-  matching trigger clears presence and resets that timer.
+
+You can change any built-in preset's source type, executable, or website URL
+and save it. **Default** integration keeps the official Application ID and
+artwork locked; **Custom** unlocks both fields for the preset's own Discord
+application. **Reset all settings** brings back any deleted built-in presets
+and keeps your edits to the built-ins that are still there.
+
+- **Priority:** the first enabled preset in list order that matches wins. Use
+  the reorder arrows on Overview to change the order.
+- **Timers:** each preset keeps its own timer. Staying on the same preset keeps
+  counting; switching to another preset starts a separate timer. If a trigger
+  disappears for up to 4 s (for example during a page reload or a brief
+  process-list miss), the preset, presence, and timer are held. After that the
+  presence clears and the timer resets when the trigger returns.
+- **Pausing:** Pause clears presence while detection and timers keep running.
+  Resume restores the same presence and timer if the preset still matches.
 
 Website URLs match the parsed host, not text inside the URL:
 
@@ -109,12 +129,8 @@ Website URLs match the parsed host, not text inside the URL:
 - Query strings, fragments, and ports are ignored. Only http and https tab
   URLs can match.
 
-Desktop apps compare the executable base name, case-insensitively, with the
-running process list. A bare file name such as `Minecraft.exe` is accepted; a
-full path must exist when saved.
-
-Cloud Fortnite: Xbox Cloud Gaming (`xbox.com` / `*.xbox.com` with `/play` or
-`play.xbox.com` plus a Fortnite product URL, path slug, or page title) and
-GeForce NOW (`play.geforcenow.com` with a Fortnite title, Fortnite query IDs,
-or `/fortnite`). Fortnite Festival, Save the World, LEGO Fortnite, `/play`
-home pages, and catalog pages do not activate Fortnite.
+Desktop app rules compare the executable base name, case-insensitively, with
+the running process list. A bare file name such as `Minecraft.exe` is accepted;
+a full path must exist when saved. `Either` matches when the executable is
+running or a matching website tab is open. Website and `Either` presets need
+the browser helper paired; desktop-only presets work without it.

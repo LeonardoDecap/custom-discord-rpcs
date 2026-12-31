@@ -24,7 +24,7 @@ PRESETS_FILE = "presets.json"
 PAIRING_FILE = "pairing.key"
 SETTINGS_FILE = "settings.json"
 
-PRESETS_SCHEMA_VERSION = 2
+PRESETS_SCHEMA_VERSION = 4
 SETTINGS_SCHEMA_VERSION = 2
 
 
@@ -86,6 +86,56 @@ def _backup_for_migration(path: Path, from_version) -> None:
         log.warning("Could not back up %s before migration: %s", path.name, type(exc).__name__)
 
 
+def _default_rule_maps() -> tuple[dict[str, dict], dict[str, dict]]:
+    """Bundled detection rules keyed by preset id and by built-in kind."""
+    by_id: dict[str, dict] = {}
+    by_kind: dict[str, dict] = {}
+    for item in _read_default_presets():
+        if not isinstance(item, dict):
+            continue
+        source_type = str(item.get("source_type") or "").strip().lower()
+        if source_type not in ("desktop", "website", "either"):
+            continue
+        rule = {
+            "source_type": source_type,
+            "app_path": str(item.get("app_path") or "").strip(),
+            "website_url": str(item.get("website_url") or "").strip(),
+        }
+        if item.get("id"):
+            by_id[str(item["id"])] = rule
+        kind = str(item.get("kind") or "custom")
+        if kind != "custom":
+            by_kind.setdefault(kind, rule)
+    return by_id, by_kind
+
+
+def _upgrade_preset_rules(presets_raw: list) -> list:
+    """Fill editable detection rules for schema 2 built-ins that used source_type=builtin."""
+    by_id, by_kind = _default_rule_maps()
+    upgraded = []
+    for raw in presets_raw:
+        if not isinstance(raw, dict):
+            upgraded.append(raw)
+            continue
+        preset = dict(raw)
+        source_type = str(preset.get("source_type") or "").strip().lower()
+        kind = str(preset.get("kind") or "custom")
+        if source_type not in ("desktop", "website", "either"):
+            rule = by_id.get(str(preset.get("id") or "")) or by_kind.get(kind)
+            if rule is not None:
+                preset["source_type"] = rule["source_type"]
+                if not str(preset.get("app_path") or "").strip():
+                    preset["app_path"] = rule["app_path"]
+                if not str(preset.get("website_url") or "").strip():
+                    preset["website_url"] = rule["website_url"]
+                preset.pop("app_paths", None)
+                preset.pop("website_urls", None)
+                if kind != "custom" and not str(preset.get("integration") or "").strip():
+                    preset["integration"] = "default"
+        upgraded.append(preset)
+    return upgraded
+
+
 def load_presets(data_dir: Path) -> list[dict]:
     data_dir = Path(data_dir)
     path = data_dir / PRESETS_FILE
@@ -98,9 +148,7 @@ def load_presets(data_dir: Path) -> list[dict]:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as exc:
         raise StorageError(f"Could not read {path}: {exc}") from exc
-    version = data.get("version") if isinstance(data, dict) else None
-    presets_raw = data.get("presets") if isinstance(data, dict) else None
-    presets = _validate_loaded_presets(presets_raw)
+    presets, version = migrate_presets_payload(data)
     if version != PRESETS_SCHEMA_VERSION:
         _backup_for_migration(path, version if version is not None else 1)
         _atomic_write_json(path, {"version": PRESETS_SCHEMA_VERSION, "presets": presets})
@@ -229,7 +277,10 @@ def migrate_presets_payload(data) -> tuple[list[dict], int | None]:
     if not isinstance(data, dict):
         raise StorageError("presets.json must contain a list of presets.")
     version = data.get("version")
-    presets = _validate_loaded_presets(data.get("presets"))
+    raw = data.get("presets")
+    if (not isinstance(version, int) or version < PRESETS_SCHEMA_VERSION) and isinstance(raw, list):
+        raw = _upgrade_preset_rules(raw)
+    presets = _validate_loaded_presets(raw)
     return presets, version if isinstance(version, int) else None
 
 

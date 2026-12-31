@@ -316,4 +316,4 @@ def preset_art_variant(preset: dict) -> str:
 
 
 def trigger_icon(trigger_key: str) -> str:
-    return {"cloud": "cloud", "desktop": "monitor"}.get(trigger_key, "activity")
+    return {"cloud": "globe", "website": "globe", "desktop": "monitor", "either": "activity"}.get(trigger_key, "activity")

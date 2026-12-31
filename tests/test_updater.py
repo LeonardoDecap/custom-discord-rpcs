@@ -308,7 +308,7 @@ class FetchReleaseTests(unittest.TestCase):
         self.assertEqual(result["size"], 0)
 
     def test_default_current_version_is_app_version(self):
-        self.assertEqual(paths.VERSION, "1.1.0")
+        self.assertEqual(paths.VERSION, "1.3.0")
 
 
 class DownloadInstallerTests(unittest.TestCase):

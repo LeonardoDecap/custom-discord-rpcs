@@ -1,29 +1,34 @@
 {
-  "version": 1,
+  "version": 4,
   "presets": [
     {
       "id": "builtin-fortnite-minimal",
       "name": "Fortnite",
       "kind": "fortnite_minimal",
       "enabled": true,
-      "source_type": "builtin",
+      "source_type": "website",
       "app_path": "",
-      "website_url": "",
+      "website_url": "https://www.xbox.com/en-US/play/games/fortnite/bt5p2x999vh2",
+      "app_paths": [""],
+      "website_urls": ["https://www.xbox.com/en-US/play/games/fortnite/bt5p2x999vh2"],
       "details": "",
       "state": "",
       "application_id": "1578202618239393863",
       "large_image": "https://cdn.discordapp.com/app-assets/1578510299869216919/1578513143263527174.png",
       "small_image": "",
-      "buttons": []
+      "buttons": [],
+      "integration": "default"
     },
     {
       "id": "builtin-fortnite-lyre",
       "name": "Fortnite with Lyre",
       "kind": "fortnite_lyre",
       "enabled": true,
-      "source_type": "builtin",
+      "source_type": "website",
       "app_path": "",
-      "website_url": "",
+      "website_url": "https://play.geforcenow.com/fortnite",
+      "app_paths": [""],
+      "website_urls": ["https://play.geforcenow.com/fortnite"],
       "details": "Clipping Fortnite",
       "state": "with Lyre",
       "application_id": "1578510299869216919",
@@ -34,16 +39,19 @@
           "label": "Get Fortnite",
           "url": "https://www.fortnite.com/"
         }
-      ]
+      ],
+      "integration": "default"
     },
     {
       "id": "builtin-roblox-lyre",
       "name": "Roblox with Lyre",
       "kind": "roblox_lyre",
       "enabled": true,
-      "source_type": "builtin",
-      "app_path": "",
+      "source_type": "desktop",
+      "app_path": "RobloxPlayerBeta.exe",
       "website_url": "",
+      "app_paths": ["RobloxPlayerBeta.exe"],
+      "website_urls": [""],
       "details": "Clipping Roblox",
       "state": "with Lyre",
       "application_id": "1579294702530728066",
@@ -54,7 +62,8 @@
           "label": "Get Roblox",
           "url": "https://www.roblox.com/"
         }
-      ]
+      ],
+      "integration": "default"
     },
     {
       "id": "minecraft-test",
@@ -64,12 +73,15 @@
       "source_type": "either",
       "app_path": "Minecraft.exe",
       "website_url": "https://minecraft.net/",
+      "app_paths": ["Minecraft.exe"],
+      "website_urls": ["https://minecraft.net/"],
       "details": "Testing Minecraft",
       "state": "via Custom Discord RPCs",
       "application_id": "",
       "large_image": "",
       "small_image": "",
-      "buttons": []
+      "buttons": [],
+      "integration": "custom"
     }
   ]
 }

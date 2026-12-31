@@ -126,7 +126,7 @@ def normalized_version(text: str) -> str:
 
 
 def expected_asset_name(version: str) -> str:
-    """Exact installer asset name for a version, e.g. Custom-Discord-RPCs-Setup-1.1.0.exe."""
+    """Exact installer asset name for a version, e.g. Custom-Discord-RPCs-Setup-1.3.0.exe."""
     return f"{ASSET_PREFIX}{normalized_version(version)}.exe"
 
 

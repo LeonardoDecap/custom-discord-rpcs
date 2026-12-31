@@ -3,7 +3,7 @@
 Rules are intentionally small and testable:
 - Website rules compare parsed URL hosts and optional path prefixes.
 - Desktop rules compare executable base names.
-- Cloud Fortnite rules keep the narrow Xbox Cloud Gaming / GeForce NOW checks.
+- Built-in and custom presets share the same editable rule fields.
 """
 from __future__ import annotations
 
@@ -11,41 +11,18 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import urlsplit
 
-GEFORCE_HOST = "play.geforcenow.com"
-GEFORCE_FORTNITE_APP_ID = "46bfab06-d864-465d-9e56-2d9e45cdee0a"
-GEFORCE_FORTNITE_CMS_ID = "100013311"
-GEFORCE_FORTNITE_SHORT_NAME = "fortnite_gfn_pc"
-
-LYRE_PROCESS = "lyre.exe"
-ROBLOX_PROCESS = "robloxplayerbeta.exe"
 BUILTIN_KINDS = ("fortnite_minimal", "fortnite_lyre", "roblox_lyre")
 SOURCE_TYPES = ("desktop", "website", "either")
 SOURCE_LABELS = {"desktop": "Desktop app", "website": "Website", "either": "Either"}
 KIND_LABELS = {
-    "fortnite_minimal": "Built-in cloud",
-    "fortnite_lyre": "Built-in cloud",
+    "fortnite_minimal": "Built-in website",
+    "fortnite_lyre": "Built-in website",
     "roblox_lyre": "Built-in app",
     "custom": "Custom",
 }
 
-_FORTNITE_SPINOFF = re.compile(
-    r"\bfortnite\s*(?:®|™)?\s*[:-]?\s*(?:festival|save the world)\b"
-    r"|\blego\s*(?:®|™)?\s*fortnite\b",
-    re.IGNORECASE,
-)
-_FORTNITE_WORD = re.compile(r"\bfortnite\b", re.IGNORECASE)
-_GEFORCE_STREAMER_TITLE = re.compile(r"^\s*(.+?)\s+on\s+geforce\s+now\s*$", re.IGNORECASE)
-_GEFORCE_DETAIL_TITLE = re.compile(
-    r"^\s*play\s+(.+?)\s*\|\s*nvidia\s+geforce\s+now\s*$", re.IGNORECASE
-)
-_XBOX_NAMED_TITLE = re.compile(r"^\s*(.+?)\s*\|\s*Xbox Cloud Gaming\s*$", re.IGNORECASE)
-_XBOX_PLAY_SEGMENT = re.compile(r"(?:^|/)play(?:/|$)", re.IGNORECASE)
-_XBOX_PRODUCT_SEGMENT = re.compile(r"(?:^|/)bt5p2x999vh2(?:/|$)")
-_XBOX_FORTNITE_SEGMENT = re.compile(r"(?:^|/)fortnite(?:[-/]|$)")
-_XBOX_GAME_SLUG_1 = re.compile(r"^/[^/]+/play/games/([^/]+)", re.IGNORECASE)
-_XBOX_GAME_SLUG_2 = re.compile(r"^/play/games/([^/]+)", re.IGNORECASE)
 _ARTWORK_KEY = re.compile(r"^[A-Za-z0-9_.-]{1,256}$")
 _LABEL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 
@@ -191,131 +168,6 @@ def tab_display(tab: dict) -> str:
     return label
 
 
-# --- Cloud Fortnite rules (ported from the original extension's narrow checks) ---
-
-def _all_params(parts) -> dict[str, str]:
-    params: dict[str, str] = {}
-    for key, value in parse_qsl(parts.query, keep_blank_values=True):
-        params.setdefault(key, value)
-    fragment = parts.fragment or ""
-    if "?" in fragment:
-        for key, value in parse_qsl(fragment.split("?", 1)[1], keep_blank_values=True):
-            params.setdefault(key, value)
-    return params
-
-
-def _named_geforce_title(title: str) -> str:
-    text = (title or "").strip()
-    match = _GEFORCE_STREAMER_TITLE.fullmatch(text)
-    if match:
-        return match.group(1).strip()
-    match = _GEFORCE_DETAIL_TITLE.fullmatch(text)
-    return match.group(1).strip() if match else ""
-
-
-def _geforce_url(parts) -> bool:
-    if parts.scheme.lower() != "https":
-        return False
-    if (parts.hostname or "").lower() != GEFORCE_HOST:
-        return False
-    return parts.port in (None, 443)
-
-
-def _matches_geforce_fortnite(tab: dict, parts) -> bool:
-    title = str(tab.get("title", "") or "").strip()
-    if _FORTNITE_SPINOFF.search(title):
-        return False
-    game_name = _named_geforce_title(title)
-    if game_name:
-        return bool(_FORTNITE_WORD.search(game_name))
-    if _FORTNITE_WORD.search(title):
-        return True
-    params = _all_params(parts)
-    if params.get("cmsId", "").strip() == GEFORCE_FORTNITE_CMS_ID:
-        return True
-    if params.get("game-id", "").strip().lower() == GEFORCE_FORTNITE_APP_ID:
-        return True
-    if params.get("shortName", "").strip().lower() == GEFORCE_FORTNITE_SHORT_NAME:
-        return True
-    return bool(re.search(r"(?:^|/)fortnite(?:/|$)", parts.path or "", re.IGNORECASE))
-
-
-def _clearly_other_geforce(tab: dict, parts) -> bool:
-    title = str(tab.get("title", "") or "").strip()
-    if _FORTNITE_SPINOFF.search(title):
-        return True
-    game_name = _named_geforce_title(title)
-    if game_name and not _FORTNITE_WORD.search(game_name):
-        return True
-    params = _all_params(parts)
-    cms_id = params.get("cmsId", "").strip()
-    game_id = params.get("game-id", "").strip().lower()
-    short_name = params.get("shortName", "").strip().lower()
-    if cms_id and cms_id != GEFORCE_FORTNITE_CMS_ID:
-        return True
-    if game_id and game_id != GEFORCE_FORTNITE_APP_ID:
-        return True
-    if short_name and short_name != GEFORCE_FORTNITE_SHORT_NAME:
-        return True
-    return False
-
-
-def _xbox_url(parts) -> bool:
-    if parts.scheme.lower() != "https":
-        return False
-    host = (parts.hostname or "").lower()
-    return host == "xbox.com" or host.endswith(".xbox.com")
-
-
-def _is_xbox_gaming(parts) -> bool:
-    host = (parts.hostname or "").lower()
-    return host == "play.xbox.com" or bool(_XBOX_PLAY_SEGMENT.search(parts.path or ""))
-
-
-def _matches_xbox_fortnite(tab: dict, parts) -> bool:
-    if not _is_xbox_gaming(parts):
-        return False
-    path = (parts.path or "").lower()
-    if _XBOX_PRODUCT_SEGMENT.search(path) or _XBOX_FORTNITE_SEGMENT.search(path):
-        return True
-    title = str(tab.get("title", "") or "").strip()
-    if _FORTNITE_SPINOFF.search(title):
-        return False
-    return bool(_FORTNITE_WORD.search(title))
-
-
-def _clearly_other_xbox(tab: dict, parts) -> bool:
-    title = str(tab.get("title", "") or "").strip()
-    if _FORTNITE_SPINOFF.search(title):
-        return True
-    match = _XBOX_NAMED_TITLE.fullmatch(title)
-    if match and not _FORTNITE_WORD.search(match.group(1)):
-        return True
-    path = parts.path or ""
-    slug = _XBOX_GAME_SLUG_1.match(path) or _XBOX_GAME_SLUG_2.match(path)
-    if slug and slug.group(1).lower() != "fortnite" and not _FORTNITE_WORD.search(title):
-        return True
-    return False
-
-
-def cloud_fortnite_service(tab: dict) -> str | None:
-    """Return the cloud service name if this tab is a Fortnite stream tab."""
-    info = _tab_url_info(str(tab.get("url", "")))
-    if not info:
-        return None
-    parts = info[0]
-    if _xbox_url(parts):
-        if _matches_xbox_fortnite(tab, parts):
-            return "Xbox Cloud Gaming"
-        return None
-    if _geforce_url(parts):
-        if _matches_geforce_fortnite(tab, parts):
-            return "GeForce NOW"
-        if _clearly_other_geforce(tab, parts):
-            return None
-    return None
-
-
 # --- Validation ---
 
 def exe_display_name(app_path: str) -> str:
@@ -350,6 +202,14 @@ def validate_website_url(value: str) -> str:
     text = (value or "").strip()
     parse_website_rule(text)
     return text
+
+
+def detection_values(preset: dict, list_key: str, scalar_key: str):
+    scalar = str(preset.get(scalar_key, "") or "")
+    values = preset.get(list_key, [scalar])
+    if isinstance(values, list) and len(values) == 1 and isinstance(values[0], str) and scalar != values[0]:
+        return [scalar]
+    return values
 
 
 def validate_application_id(value: str, required: bool = True) -> str:
@@ -447,36 +307,43 @@ def validate_preset(preset: dict, detection_only: bool = False) -> dict:
     small_image = collect(validate_artwork, str(preset.get("small_image", "") or ""), "Small artwork key") or ""
     buttons = collect(_validate_buttons, preset.get("buttons", [])) or []
 
-    source_type = "builtin" if kind in BUILTIN_KINDS else str(preset.get("source_type", "desktop"))
+    source_type = str(preset.get("source_type") or "desktop").strip().lower()
     app_path = str(preset.get("app_path", "") or "").strip()
     website_url = str(preset.get("website_url", "") or "").strip()
+    app_paths = detection_values(preset, "app_paths", "app_path")
+    website_urls = detection_values(preset, "website_urls", "website_url")
+    if not isinstance(app_paths, list) or not app_paths or not all(isinstance(v, str) for v in app_paths):
+        errors.append("Desktop app detections must be a nonempty list of executable names.")
+        app_paths = [app_path]
+    if not isinstance(website_urls, list) or not website_urls or not all(isinstance(v, str) for v in website_urls):
+        errors.append("Website detections must be a nonempty list of URLs.")
+        website_urls = [website_url]
+    app_paths = [v.strip() for v in app_paths]
+    website_urls = [v.strip() for v in website_urls]
 
     if detection_only:
         app_id = str(preset.get("application_id", "") or "").strip()
     else:
-        app_id_required = enabled or kind in BUILTIN_KINDS
-        app_id = collect(validate_application_id, str(preset.get("application_id", "") or ""), app_id_required) or ""
+        app_id = collect(validate_application_id, str(preset.get("application_id", "") or ""), enabled) or ""
 
-    if kind == "custom":
-        if source_type not in SOURCE_TYPES:
-            errors.append("Source type must be Desktop app, Website, or Either.")
-        else:
-            # Disabled presets are allowed to stay as incomplete drafts, but any
-            # value that is present must still be valid. Enabled presets and
-            # Test Detection always require the fields for the chosen source.
-            strict = enabled or detection_only
-            if source_type in ("desktop", "either") and (strict or app_path):
-                checked = collect(validate_exe_path, app_path)
-                if checked:
-                    app_path = checked
-            if source_type in ("website", "either") and (strict or website_url):
-                checked = collect(validate_website_url, website_url)
-                if checked:
-                    website_url = checked
+    if source_type not in SOURCE_TYPES:
+        errors.append("Source type must be Desktop app, Website, or Either.")
     else:
-        source_type = "builtin"
-        app_path = ""
-        website_url = ""
+        # Disabled presets are allowed to stay as incomplete drafts, but any
+        # value that is present must still be valid. Enabled presets and
+        # Test Detection always require the fields for the chosen source.
+        strict = enabled or detection_only
+        for i, value in enumerate(app_paths):
+            if source_type in ("desktop", "either") and (strict or value):
+                checked = collect(validate_exe_path, value)
+                if checked:
+                    app_paths[i] = checked
+        for i, value in enumerate(website_urls):
+            if source_type in ("website", "either") and (strict or value):
+                checked = collect(validate_website_url, value)
+                if checked:
+                    website_urls[i] = checked
+    app_path, website_url = app_paths[0], website_urls[0]
 
     if errors:
         raise ValidationError(errors)
@@ -495,6 +362,8 @@ def validate_preset(preset: dict, detection_only: bool = False) -> dict:
         "source_type": source_type,
         "app_path": app_path,
         "website_url": website_url,
+        "app_paths": app_paths,
+        "website_urls": website_urls,
         "details": details,
         "state": state,
         "application_id": app_id,
@@ -511,31 +380,6 @@ def validate_preset_for_detection(preset: dict) -> dict:
 
 
 # --- Preset matching ---
-
-def _match_cloud_fortnite(tabs, browser_fresh: bool) -> TriggerResult:
-    if not browser_fresh:
-        return TriggerResult(
-            False,
-            "",
-            "Browser helper is not connected. Load the optional extension and paste the pairing key to detect cloud Fortnite tabs.",
-        )
-    if not tabs:
-        return TriggerResult(False, "", "No open browser tabs were received from the browser helper.")
-    for tab in tabs:
-        service = cloud_fortnite_service(tab)
-        if service:
-            return TriggerResult(
-                True,
-                f"Cloud tab: {service} - {tab_display(tab)}",
-                "",
-                (f"Cloud tab: {service} - {tab_display(tab)}",),
-            )
-    return TriggerResult(
-        False,
-        "",
-        "No open tab is a Fortnite stream on Xbox Cloud Gaming or GeForce NOW. Idle catalog pages do not match.",
-    )
-
 
 def _match_desktop(app_path: str, running_processes: set[str]) -> TriggerResult:
     basename = exe_basename(app_path)
@@ -581,33 +425,23 @@ def match_preset(
     """Return the detection result for one preset at the current snapshot."""
     running = {str(name).casefold() for name in (running_processes or set())}
     tabs = list(tabs or [])
-    kind = preset.get("kind", "custom")
-
-    if kind in ("fortnite_minimal", "fortnite_lyre"):
-        return _match_cloud_fortnite(tabs, browser_fresh)
-
-    if kind == "roblox_lyre":
-        if ROBLOX_PROCESS in running:
-            lyre_running = LYRE_PROCESS in running
-            label = "Desktop app: RobloxPlayerBeta.exe" + (" + Lyre.exe" if lyre_running else "")
-            if lyre_running:
-                return TriggerResult(True, label, "", (label,))
-            return TriggerResult(
-                False,
-                "Desktop app: RobloxPlayerBeta.exe (Lyre.exe is not running)",
-                "RobloxPlayerBeta.exe is running, but Lyre.exe is not running. No custom Roblox presence is shown without Lyre.",
-                ("Desktop app: RobloxPlayerBeta.exe",),
-            )
-        return TriggerResult(False, "", "RobloxPlayerBeta.exe is not running.")
-
-    source_type = preset.get("source_type", "desktop")
+    source_type = str(preset.get("source_type") or "desktop").strip().lower()
+    def first_match(values, matcher):
+        results = [matcher(value) for value in values if value]
+        if not results:
+            return matcher("")
+        return next((result for result in results if result.matched), results[0])
+    apps = detection_values(preset, "app_paths", "app_path")
+    sites = detection_values(preset, "website_urls", "website_url")
+    desktop_matcher = lambda value: _match_desktop(str(value), running)
+    website_matcher = lambda value: _match_website(str(value), tabs, browser_fresh)
     if source_type == "desktop":
-        return _match_desktop(str(preset.get("app_path", "") or ""), running)
+        return first_match(apps, desktop_matcher)
     if source_type == "website":
-        return _match_website(str(preset.get("website_url", "") or ""), tabs, browser_fresh)
+        return first_match(sites, website_matcher)
     if source_type == "either":
-        desktop = _match_desktop(str(preset.get("app_path", "") or ""), running)
-        website = _match_website(str(preset.get("website_url", "") or ""), tabs, browser_fresh)
+        desktop = first_match(apps, desktop_matcher)
+        website = first_match(sites, website_matcher)
         labels = []
         sources = []
         if desktop.matched:

@@ -5,8 +5,7 @@ Edge, or Brave. Desktop-app detection works without it.
 
 ## Setup
 
-1. In the app, open **Settings > Advanced > Browser Helper > Open Browser
-   Helper**.
+1. In the app, open **Settings > Browser Helper > Open Browser Helper**.
 2. Click **Open extension folder**. In your browser, open the extensions page
    (`chrome://extensions`, `edge://extensions`, or `brave://extensions`), turn
    on **Developer mode**, click **Load unpacked**, and select that folder.

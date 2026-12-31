@@ -3,19 +3,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from detection import (
-    LYRE_PROCESS,
-    ROBLOX_PROCESS,
-    TriggerResult,
-    match_preset,
-)
+from detection import TriggerResult, match_preset
 
-FORTNITE_GROUP = "fortnite"
-ROBLOX_GROUP = "roblox"
 # One browser-helper report can miss a tab for a moment (the page title or URL
 # changes while the game loads). Keep the last match for a few seconds so the
 # presence, its connection, and its timer do not flicker or reset.
 HOLD_SECONDS = 4.0
+
+
+def preset_group(preset: dict) -> str:
+    """Timer key for one preset. Every preset has its own timer."""
+    return "preset:" + str(preset.get("id") or "")
 
 
 @dataclass
@@ -33,11 +31,10 @@ class Selection:
 class Engine:
     """Compute the selected preset and session timers from snapshots.
 
-    One session group is active at a time:
-    - Fortnite stream tabs (Fortnite minimal / with Lyre) share one timer.
-    - Roblox uses one timer while it runs. Lyre off clears presence but keeps
-      the timer; closing Roblox resets it. Fortnite tabs take priority.
-    - Each custom preset has its own timer when it is the selected preset.
+    - Presets are checked in list order; the first enabled preset whose rule
+      matches the running apps or open browser tabs wins.
+    - Every preset has its own timer. Switching presets resets the old timer;
+      staying on the same preset keeps its start time.
     - A match that disappears for a moment stays selected for HOLD_SECONDS.
       A longer loss clears the presence and resets the timer.
     """
@@ -71,112 +68,50 @@ class Engine:
         tabs = list(tabs or [])
         enabled = [p for p in presets if p.get("enabled")]
 
-        fortnite_presets = [
-            p for p in enabled if p.get("kind") in ("fortnite_minimal", "fortnite_lyre")
-        ]
-        roblox_presets = [p for p in enabled if p.get("kind") == "roblox_lyre"]
-        custom_presets = [p for p in enabled if p.get("kind") == "custom"]
-
-        fortnite_result = TriggerResult(False, "", "Fortnite presets are disabled.")
-        if fortnite_presets:
-            fortnite_result = match_preset(
-                fortnite_presets[0], running, tabs, browser_fresh
-            )
-
-        roblox_running = ROBLOX_PROCESS in running
-        roblox_active = bool(roblox_presets) and roblox_running
-        lyre_running = LYRE_PROCESS in running
-        custom_results: list[tuple[dict, TriggerResult]] = [
-            (preset, match_preset(preset, running, tabs, browser_fresh))
-            for preset in custom_presets
-        ]
-        first_custom: tuple[dict, TriggerResult] | None = next(
-            ((preset, result) for preset, result in custom_results if result.matched),
-            None,
-        )
-
         chosen: dict | None = None
         matched_source = ""
-        reason = ""
-        game = "None"
-        session_group: str | None = None
-        roblox_note = ""
+        result: TriggerResult | None = None
+        for preset in enabled:
+            candidate = match_preset(preset, running, tabs, browser_fresh)
+            if candidate.matched:
+                chosen = preset
+                result = candidate
+                break
 
-        # 1. Fortnite has priority over Roblox and custom presets.
-        if fortnite_presets and fortnite_result.matched:
-            session_group = FORTNITE_GROUP
-            game = "Fortnite"
-            wanted_kind = "fortnite_lyre" if lyre_running else "fortnite_minimal"
-            chosen = next(
-                (p for p in fortnite_presets if p.get("kind") == wanted_kind),
-                fortnite_presets[0],
-            )
-            matched_source = fortnite_result.source_label
-            reason = "Lyre.exe is running." if lyre_running else "Lyre.exe is not running."
-        # 2. Roblox publishes its custom preset only while Lyre also runs.
-        elif roblox_active and lyre_running:
-            session_group = ROBLOX_GROUP
-            game = "Roblox"
-            chosen = roblox_presets[0]
-            matched_source = "Desktop app: RobloxPlayerBeta.exe + Lyre.exe"
-        # 3. Custom presets in list order.
-        elif first_custom is not None:
-            preset, result = first_custom
-            session_group = "custom:" + preset["id"]
-            game = str(preset.get("name", "Custom"))
-            chosen = preset
+        session_group = preset_group(chosen) if chosen is not None else None
+        game = str(chosen.get("name") or "Preset") if chosen is not None else "None"
+        if result is not None:
             matched_source = result.source_label
-        # 4. Roblox without Lyre: no custom presence, but keep the Roblox timer.
-        elif roblox_active:
-            session_group = ROBLOX_GROUP
-            game = "Roblox"
-            roblox_note = (
-                "RobloxPlayerBeta.exe is running, but Lyre.exe is not running. "
-                "No custom Roblox presence is shown without Lyre."
-            )
 
         held_match = False
         if paused:
             self._held = None
         elif chosen is None:
-            if session_group is None and not roblox_note and self._held is not None:
+            if self._held is not None:
                 held = self._held
                 if now - held["at"] <= self.hold_seconds:
                     # Use the current version of the preset, in case it was edited.
                     kept = next(
-                        (
-                            p
-                            for p in enabled
-                            if p.get("id") == held["preset"].get("id")
-                            and p.get("kind") == held["preset"].get("kind")
-                        ),
+                        (p for p in enabled if p.get("id") == held["preset"].get("id")),
                         None,
                     )
-                    if kept is not None:
+                    if kept is not None and preset_group(kept) == held["session_group"]:
                         chosen = kept
                         session_group = held["session_group"]
                         matched_source = held["matched_source"]
-                        reason = held["reason"]
-                        game = (
-                            str(kept.get("name") or "Custom")
-                            if kept.get("kind") == "custom"
-                            else held["game"]
-                        )
+                        game = str(kept.get("name") or "Preset")
                         held_match = True
                     else:
                         self._held = None
                 else:
                     self._held = None
-            else:
-                self._held = None
+
         if chosen is not None and session_group is not None and not paused and not held_match:
             # Only a real match refreshes the hold time; a held match must expire.
             self._held = {
                 "preset": chosen,
                 "session_group": session_group,
                 "matched_source": matched_source,
-                "reason": reason,
-                "game": game,
                 "at": float(now),
             }
 
@@ -195,6 +130,8 @@ class Engine:
             )
 
         if chosen is not None and session_group is not None:
+            active_result = result if not held_match else None
+            reason = active_result.reason if active_result is not None else ""
             return Selection(
                 preset=chosen,
                 application_id=str(chosen.get("application_id") or ""),
@@ -206,18 +143,16 @@ class Engine:
             )
 
         # Nothing selected: explain the most useful reason.
-        if roblox_note:
-            no_match_reason = roblox_note
+        if not enabled:
+            no_match_reason = "No presets are enabled."
         elif not browser_fresh and any(
-            p.get("kind") == "custom" and p.get("source_type") in ("website", "either")
+            str(p.get("source_type") or "").strip().lower() in ("website", "either")
             for p in enabled
         ):
             no_match_reason = (
                 "No enabled preset matched running apps. "
                 "The browser helper is not connected, so website rules cannot match."
             )
-        elif not enabled:
-            no_match_reason = "No presets are enabled."
         else:
             no_match_reason = "No enabled preset matched the running apps or open browser tabs."
         return Selection(

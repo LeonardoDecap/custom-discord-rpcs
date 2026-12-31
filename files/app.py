@@ -123,24 +123,17 @@ TONE_COLORS = {
 SOURCE_ORDER = ["desktop", "website", "either"]
 SOURCE_DISPLAY = [SOURCE_LABELS[s] for s in SOURCE_ORDER]
 TRIGGER_LABELS = {
-    "cloud": "Cloud gaming",
     "desktop": "Desktop app",
-    "either": "Desktop or cloud",
+    "website": "Website",
+    "either": "Either",
 }
 
 
 def preset_trigger_key(preset: dict) -> str:
-    """Map a preset to its sidebar trigger category: cloud, desktop, or either."""
-    kind = str(preset.get("kind", "custom"))
-    if kind in ("fortnite_minimal", "fortnite_lyre"):
-        return "cloud"
-    if kind == "roblox_lyre":
-        return "desktop"
-    source_type = str(preset.get("source_type", "desktop"))
-    if source_type == "either":
-        return "either"
-    if source_type == "website":
-        return "cloud"
+    """Map a preset to its sidebar trigger category: desktop, website, or either."""
+    source_type = str(preset.get("source_type") or "desktop").strip().lower()
+    if source_type in SOURCE_ORDER:
+        return source_type
     return "desktop"
 
 
@@ -212,14 +205,12 @@ def _elapsed_clock(start, now: float) -> str:
 
 
 def browser_helper_needed(presets: list[dict]) -> bool:
-    """True when an enabled preset needs browser tabs (cloud Fortnite or website)."""
+    """True when an enabled preset uses a website rule (Website or Either)."""
     for preset in presets or []:
         if not preset.get("enabled"):
             continue
-        kind = preset.get("kind", "custom")
-        if kind in ("fortnite_minimal", "fortnite_lyre"):
-            return True
-        if kind == "custom" and preset.get("source_type") in ("website", "either"):
+        source_type = str(preset.get("source_type") or "").strip().lower()
+        if source_type in ("website", "either"):
             return True
     return False
 
@@ -309,7 +300,7 @@ def home_summary(status: dict, presets: list[dict], now: float | None = None) ->
         next_hint = "Open Discord desktop and sign in. This app also retries by itself."
     elif needed and not browser_connected:
         next_action, next_label = "browser", "Set up browser helper"
-        next_hint = "Cloud Fortnite and website presets need the browser helper. Open it and follow the three steps."
+        next_hint = "Website presets need the browser helper. Open it and follow the three steps."
     elif not enabled_presets:
         next_action, next_label = "add", "Add Preset"
         next_hint = "No preset is enabled. Add a preset or enable an existing one."
@@ -336,18 +327,12 @@ def home_summary(status: dict, presets: list[dict], now: float | None = None) ->
 
 def _short_match_reason(source: str) -> str:
     text = str(source or "")
-    if "GeForce NOW" in text:
-        return "Matched a GeForce NOW tab."
-    if "Xbox Cloud Gaming" in text:
-        return "Matched an Xbox Cloud Gaming tab."
     if text.startswith("Either ->"):
         return "Matched an app or website tab."
     if text.startswith("Desktop app:"):
         return "Matched a running desktop app."
     if text.startswith("Website:"):
         return "Matched a website tab."
-    if text.startswith("Cloud tab:"):
-        return "Matched a cloud gaming tab."
     return "Matched your preset trigger."
 
 
@@ -647,7 +632,7 @@ def overview_dashboard(status: dict, presets: list[dict], now: float | None = No
     else:
         browser_card = {
             "value": "Disconnected",
-            "detail": "Optional helper for website and cloud game presets.",
+            "detail": "Optional helper for website presets.",
             "tone": "warn",
         }
 
@@ -705,7 +690,7 @@ def live_bar_content(status: dict, now: float | None = None) -> tuple[str, str]:
 
 # --------------------------------------------------------------------------- app controller
 
-PAGE_BUILDERS = {"overview": build_overview, "presets": build_presets, "settings": build_settings}
+PAGE_BUILDERS = {"overview": build_overview, "presets": build_presets, "helper": build_settings, "settings": build_settings}
 FIELD_DRAFT_KEYS = {
     "name": "name",
     "details": "details",
@@ -716,7 +701,7 @@ FIELD_DRAFT_KEYS = {
     "url": "website_url",
 }
 FIELD_PLACEHOLDERS = {
-    "name": "Fortnite",
+    "name": "Preset name",
     "details": "What are you doing?",
     "state": "Where are you?",
     "application_id": "Application ID",
@@ -725,6 +710,43 @@ FIELD_PLACEHOLDERS = {
     "url": "https://example.com/game",
 }
 EDITOR_FIELDS = ("name", "details", "state", "application_id", "art", "exe", "url")
+
+
+def _detection_field(field: str) -> tuple[str, int] | None:
+    name, _, index = field.partition(":")
+    if name not in ("exe", "url") or (index and not index.isdecimal()):
+        return None
+    return ("app_paths" if name == "exe" else "website_urls"), (int(index) if index else 0)
+
+
+def _draft_value(draft: dict, field: str) -> str:
+    detection = _detection_field(field)
+    if detection:
+        key, index = detection
+        values = draft.get(key, [])
+        return str(values[index]) if index < len(values) else ""
+    return str(draft.get(FIELD_DRAFT_KEYS[field]) or "")
+
+
+def _write_draft(draft: dict, field: str, value: str) -> None:
+    detection = _detection_field(field)
+    if detection:
+        key, index = detection
+        values = list(draft.get(key, []))
+        while len(values) <= index:
+            values.append("")
+        values[index] = value
+        draft[key] = values
+        if index == 0:
+            draft["app_path" if key == "app_paths" else "website_url"] = value
+    else:
+        draft[FIELD_DRAFT_KEYS[field]] = value
+
+
+def _editor_field(field: str) -> bool:
+    return field in FIELD_DRAFT_KEYS or (":" in field and _detection_field(field) is not None)
+
+
 SCROLL_STEP = 64
 DIALOG_INNER_NAMES = ("howto", "helper", "uninstall", "delete", "error", "recovery")
 
@@ -1240,7 +1262,9 @@ class App:
             integration = "custom"
         elif integration not in ("default", "custom"):
             integration = "default"
-        source_type = str(preset.get("source_type") or ("desktop" if kind == "custom" else "builtin"))
+        source_type = str(preset.get("source_type") or "desktop").strip().lower()
+        if source_type not in SOURCE_ORDER:
+            source_type = "desktop"
         draft = {
             "name": str(preset.get("name") or ""),
             "details": str(preset.get("details") or ""),
@@ -1249,6 +1273,8 @@ class App:
             "large_image": str(preset.get("large_image") or ""),
             "app_path": str(preset.get("app_path") or ""),
             "website_url": str(preset.get("website_url") or ""),
+            "app_paths": list(preset.get("app_paths") or [str(preset.get("app_path") or "")]),
+            "website_urls": list(preset.get("website_urls") or [str(preset.get("website_url") or "")]),
             "enabled": bool(preset.get("enabled")),
             "source_type": source_type,
             "integration": integration,
@@ -1442,7 +1468,7 @@ class App:
         c = self._entry_colors()
         if text == "" and self.entry_focus != field:
             self._placeholder_active[field] = True
-            self._set_entry_var(ent, FIELD_PLACEHOLDERS.get(field, ""))
+            self._set_entry_var(ent, FIELD_PLACEHOLDERS.get(field.split(":")[0], ""))
             ent.configure(fg=c["ph"])
         else:
             self._placeholder_active[field] = False
@@ -1453,7 +1479,7 @@ class App:
         clip = self._entry_clip
         desired: dict = {}
         for field, rect in self._entry_rects.items():
-            if field not in FIELD_DRAFT_KEYS:
+            if not _editor_field(field):
                 continue
             x, y, w, h, _mono = rect
             if clip is not None:
@@ -1492,7 +1518,7 @@ class App:
                 ent.lift()
             except tk.TclError:
                 continue
-            val = str(self.draft.get(FIELD_DRAFT_KEYS[field]) or "")
+            val = _draft_value(self.draft, field)
             if self.entry_focus == field:
                 if self._placeholder_active.get(field):
                     self._placeholder_active[field] = False
@@ -1503,11 +1529,10 @@ class App:
 
     def set_entry_value(self, field: str, text) -> bool:
         """Programmatically set an editor field (used by the UI probe and tests)."""
-        key = FIELD_DRAFT_KEYS.get(field)
-        if key is None:
+        if not _editor_field(field):
             return False
         value = "" if text is None else str(text)
-        self.draft[key] = value
+        _write_draft(self.draft, field, value)
         ent = self._entry_widgets.get(field)
         if ent is not None:
             self._set_entry_display(field, value)
@@ -1520,13 +1545,12 @@ class App:
         if self._entry_syncing or self._placeholder_active.get(field):
             return
         ent = self._entry_widgets.get(field)
-        key = FIELD_DRAFT_KEYS.get(field)
-        if ent is None or key is None:
+        if ent is None or not _editor_field(field):
             return
         val = ent._var.get()
-        if self.draft.get(key) == val:
+        if _draft_value(self.draft, field) == val:
             return
-        self.draft[key] = val
+        _write_draft(self.draft, field, val)
         if self.editor_error:
             self.editor_error = ""
         self.request_redraw()
@@ -1555,7 +1579,7 @@ class App:
         try:
             if ent._var.get() == "":
                 self._placeholder_active[field] = True
-                self._set_entry_var(ent, FIELD_PLACEHOLDERS.get(field, ""))
+                self._set_entry_var(ent, FIELD_PLACEHOLDERS.get(field.split(":")[0], ""))
                 ent.configure(fg=self._entry_colors()["ph"])
             else:
                 ent.configure(fg=self._entry_colors()["fg"])
@@ -1779,18 +1803,15 @@ class App:
             "enabled": bool(draft.get("enabled")),
             "application_id": app_id,
             "large_image": art,
-            "integration": integration,
+            "source_type": str(draft.get("source_type") or "desktop").strip().lower(),
+            "app_path": str(draft.get("app_path") or "").strip(),
+            "website_url": str(draft.get("website_url") or "").strip(),
+            "app_paths": [str(value).strip() for value in draft.get("app_paths", [draft.get("app_path", "")])],
+            "website_urls": [str(value).strip() for value in draft.get("website_urls", [draft.get("website_url", "")])],
+            "integration": integration if is_builtin else "custom",
         })
-        if is_builtin:
-            preset["source_type"] = sel.get("source_type") or "builtin"
-            preset["app_path"] = ""
-            preset["website_url"] = ""
-        else:
+        if not is_builtin:
             preset["kind"] = "custom"
-            preset["source_type"] = str(draft.get("source_type") or "desktop")
-            preset["app_path"] = str(draft.get("app_path") or "").strip()
-            preset["website_url"] = str(draft.get("website_url") or "").strip()
-            preset["integration"] = "custom"
         return preset
 
     def _move_preset(self, pid: str, delta: int) -> None:
@@ -1882,7 +1903,7 @@ class App:
 
         Returns the names of the presets that were restored (empty when none were missing).
         """
-        defaults = [p for p in storage.load_default_presets() if str(p.get("source_type", "")) == "builtin"]
+        defaults = [p for p in storage.load_default_presets() if str(p.get("kind", "custom")) != "custom"]
         if not defaults:
             return []
         builtin_kinds = {str(d.get("kind")) for d in defaults}
@@ -2000,6 +2021,10 @@ class App:
             view = action.split(":", 1)[1]
             if view in PAGE_BUILDERS:
                 self.current_view = view
+                if view == "helper":
+                    self.settings_category = "helper"
+                elif view == "settings" and self.settings_category == "helper":
+                    self.settings_category = "general"
                 self.hover = None
                 self.kb_focus = None
                 self.tooltip_visible = None
@@ -2106,7 +2131,29 @@ class App:
                 self.request_redraw()
             return
 
-        if action == "browse-exe":
+        if action.startswith("add-detection:"):
+            key = {"exe": "app_paths", "url": "website_urls"}.get(action.split(":", 1)[1])
+            if key and len(self.draft.get(key, [])) < 12:
+                self.draft[key] = list(self.draft.get(key, [""])) + [""]
+                self.request_redraw()
+            return
+
+        if action.startswith("remove-detection:"):
+            parts = action.split(":")
+            if len(parts) == 3 and parts[2].isdecimal():
+                key = {"exe": "app_paths", "url": "website_urls"}.get(parts[1])
+                if key:
+                    values = list(self.draft.get(key, [""]))
+                    index = int(parts[2])
+                    if len(values) > 1 and index < len(values):
+                        values.pop(index)
+                        self.draft[key] = values
+                        self.draft["app_path" if key == "app_paths" else "website_url"] = values[0]
+                        self.entry_focus = None
+                        self.request_redraw()
+            return
+
+        if action == "browse-exe" or action.startswith("browse-exe:"):
             if self.headless:
                 return
             try:
@@ -2119,10 +2166,13 @@ class App:
                 chosen = ""
             if chosen:
                 path = str(chosen)
-                self.draft["app_path"] = path
-                ent = self._entry_widgets.get("exe")
+                field = "exe" if action == "browse-exe" else "exe:" + action.split(":", 1)[1]
+                if not _editor_field(field):
+                    return
+                _write_draft(self.draft, field, path)
+                ent = self._entry_widgets.get(field)
                 if ent is not None:
-                    self._set_entry_display("exe", path)
+                    self._set_entry_display(field, path)
                 self.request_redraw()
             return
 
@@ -3255,6 +3305,8 @@ def _start_live_probe(app: App, report_path: Path, hold_ms: int) -> None:
                 check(f"entry_{field}", field in app._entry_widgets and field in app._entry_rects)
             check("entry_values", app._entry_widgets["name"]._var.get() == app.draft.get("name") if "name" in app._entry_widgets else False)
             check("locked_default_fields_hidden", "application_id" not in app._entry_widgets and "art" not in app._entry_widgets)
+            check("builtin_detection_editable", "url" in app._entry_widgets
+                  and {"source:desktop", "source:website", "source:either"} <= hids)
         step("presets", t_presets)
 
         # 3. select another preset card
@@ -3355,6 +3407,14 @@ def _start_live_probe(app: App, report_path: Path, hold_ms: int) -> None:
                 check("builtin_integration_toggle", {"integration:default", "integration:custom"} <= bhids)
                 check("integration_default_draft", app.draft.get("integration") == "default")
                 check("integration_default_locked", "application_id" not in app._entry_widgets and "art" not in app._entry_widgets)
+                check("builtin_rule_editable", app.draft.get("source_type") == "website" and "url" in app._entry_widgets
+                      and {"source:desktop", "source:website", "source:either"} <= bhids)
+                app.perform("source:desktop")
+                pump()
+                check("builtin_rule_switch", app.draft.get("source_type") == "desktop" and "exe" in app._entry_widgets
+                      and "url" not in app._entry_widgets)
+                app.perform("source:website")
+                pump()
                 check("integration_default_note", "Default uses the built-in" in scene_text())
                 b = app.official_integration(builtin)
                 check("builtin_official_integration", b[0] == "1578510299869216919" and b[1] == "fortnite_cover", str(b))
@@ -3383,6 +3443,16 @@ def _start_live_probe(app: App, report_path: Path, hold_ms: int) -> None:
             app.perform("source:desktop")
             pump()
             check("source_desktop_entries", "exe" in app._entry_widgets and "url" not in app._entry_widgets)
+            app.perform("add-detection:exe")
+            pump()
+            check("multiple_apps_added", len(app.draft["app_paths"]) == 2 and "exe:1" in app._entry_rects)
+            app.set_entry_value("exe:1", "Another.exe")
+            pump()
+            check("multiple_apps_draft", app.draft["app_paths"][1] == "Another.exe")
+            app.perform("remove-detection:exe:0")
+            pump()
+            check("multiple_apps_removed", app.draft["app_paths"] == ["Another.exe"]
+                  and app.draft["app_path"] == "Another.exe")
             app.perform("source:either")
             pump()
             check("source_either_entries", "exe" in app._entry_widgets and "url" in app._entry_widgets,
@@ -3390,6 +3460,16 @@ def _start_live_probe(app: App, report_path: Path, hold_ms: int) -> None:
             app.perform("source:website")
             pump()
             check("source_website_entries", "url" in app._entry_widgets and "exe" not in app._entry_widgets)
+            app.perform("add-detection:url")
+            pump()
+            check("multiple_sites_added", len(app.draft["website_urls"]) == 2 and "url:1" in app._entry_rects)
+            app.set_entry_value("url:1", "https://second.example/game")
+            pump()
+            check("multiple_sites_draft", app._draft_to_preset(app.selected_preset())["website_urls"][1]
+                  == "https://second.example/game")
+            app.perform("remove-detection:url:1")
+            pump()
+            check("multiple_sites_removed", len(app.draft["website_urls"]) == 1)
             check("source_switch_keeps_draft", app.draft.get("source_type") == "website")
         step("source", t_source)
 
@@ -3471,7 +3551,8 @@ def _start_live_probe(app: App, report_path: Path, hold_ms: int) -> None:
             persisted = storage.load_presets(app.data_dir)
             service_ids = [str(p.get("id")) for p in app.service.presets()]
             restored = app._find_preset(rid)
-            check("reset_builtin_restored", restored is not None and str(restored.get("kind")) == "roblox_lyre")
+            check("reset_builtin_restored", restored is not None and str(restored.get("kind")) == "roblox_lyre"
+                  and restored.get("source_type") == "desktop" and restored.get("app_path") == "RobloxPlayerBeta.exe")
             check("reset_builtin_persisted", any(str(p.get("id")) == rid for p in persisted))
             check("reset_builtin_service", rid in service_ids)
             top_kinds = [str(p.get("kind")) for p in app.presets[:3]]
@@ -3497,9 +3578,17 @@ def _start_live_probe(app: App, report_path: Path, hold_ms: int) -> None:
             text = scene_text()
             hids = {hs.id for hs in app.scene.hotspots}
             check("settings_renders", app._photo is not None and app.scene is not None)
-            check("settings_text", "Settings" in text and "Startup & Tray" in text and "Discord Connection" in text
-                  and "Appearance" in text)
-            check("settings_hotspots", {"cat:general", "cat:discord", "cat:appearance", "cat:advanced",
+            check("settings_text", "Settings" in text and "Startup & Tray" in text)
+            check("general_no_theme_controls", not any(hid.startswith("set:theme:") for hid in hids))
+            check("settings_rail_browser", {"nav:helper", "nav:settings"} <= hids)
+            app.perform("nav:helper")
+            pump()
+            check("browser_rail_page", app.current_view == "helper" and app.settings_category == "helper"
+                  and "open-helper" in {hs.id for hs in app.scene.hotspots})
+            app.perform("nav:settings")
+            pump()
+            check("browser_rail_back", app.current_view == "settings" and app.settings_category == "general")
+            check("settings_hotspots", {"cat:general", "cat:discord", "cat:appearance", "cat:helper", "cat:advanced",
                                         "save-settings", "reset-settings", "open-uninstall"} <= hids)
             check("settings_discard_disabled_when_clean", "discard-settings" not in hids)
             before = bool(app.settings_draft.get("notify_on_activate"))
@@ -3528,10 +3617,15 @@ def _start_live_probe(app: App, report_path: Path, hold_ms: int) -> None:
             check("settings_category_appearance", "Theme" in scene_text() and "Theme sets the palette" not in scene_text())
             app.perform("cat:advanced")
             pump()
-            check("settings_category_advanced", "Storage" in scene_text() and "Browser Helper" in scene_text())
             adv_hids = {hs.id for hs in app.scene.hotspots}
+            check("settings_category_advanced", "Storage" in scene_text() and "open-helper" not in adv_hids
+                  and "Optional extension for website detection." not in scene_text())
             check("settings_logs_hotspot", "open-logs" in adv_hids and "Logs folder" in scene_text())
-            app.perform("open-helper") if False else None
+            app.perform("cat:helper")
+            pump()
+            helper_hids = {hs.id for hs in app.scene.hotspots}
+            check("settings_category_helper", app.settings_category == "helper" and "open-helper" in helper_hids
+                  and "Optional extension for website detection." in scene_text() and "open-logs" not in helper_hids)
 
             # updates category: toggle, status text, and the Update now button
             app.perform("cat:updates")

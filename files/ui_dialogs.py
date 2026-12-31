@@ -22,7 +22,7 @@ HOWTO_STEPS = (
     ("Upload your artwork",
      "Open Rich Presence \u2192 Art Assets and add an image. Use its asset key (for example my_cover) or a direct https image URL."),
     ("Keep Discord open",
-     "Rich Presence connects through the local Discord desktop pipe. If the app says Connected but Discord shows nothing, open User Settings > Activity Privacy and turn on Display current activity as a status message. Your status must not be Invisible. The browser helper only adds website and cloud Fortnite detection."),
+     "Rich Presence connects through the local Discord desktop pipe. If the app says Connected but Discord shows nothing, open User Settings > Activity Privacy and turn on Display current activity as a status message. Your status must not be Invisible. The browser helper only adds website detection."),
 )
 
 HELPER_STEPS = (
@@ -247,7 +247,7 @@ def build_helper(app) -> Scene:
 
     scene = Scene(w, h, app.theme, None)
     _dialog_frame(scene, app, w, h, "cyan")
-    _header(scene, app, w, "cloud", "cyan", "Browser Helper", "Adds website and cloud Fortnite detection.", close=True)
+    _header(scene, app, w, "globe", "cyan", "Browser Helper", "Adds website detection.", close=True)
 
     y = body_start
     scene.rich(pad, y, inner_w, [(note, "regular", "#4d556c" if light else t["mut"])], size=11.5, line_h=17)

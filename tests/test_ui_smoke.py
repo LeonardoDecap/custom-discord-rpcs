@@ -90,7 +90,7 @@ class WindowSmokeTests(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             presets = json.loads((data_dir / "presets.json").read_text(encoding="utf-8"))
-            self.assertEqual(presets["version"], 2)
+            self.assertEqual(presets["version"], support.storage.PRESETS_SCHEMA_VERSION)
             self.assertEqual(len(presets["presets"]), 4)
             settings = json.loads((data_dir / "settings.json").read_text(encoding="utf-8"))
             self.assertEqual(settings, support.storage.DEFAULT_SETTINGS)
@@ -148,6 +148,7 @@ class WindowSmokeTests(unittest.TestCase):
                 "titlebar_maximize", "titlebar_maximized_renders", "titlebar_restore",
                 "presets_renders", "presets_text", "presets_hotspots", "preset_cards",
                 "entry_name", "entry_details", "entry_state", "entry_values", "locked_default_fields_hidden",
+                "builtin_detection_editable",
                 "preset_select", "preset_select_text",
                 "add_preset_added", "add_preset_defaults", "add_preset_selected", "add_preset_entries",
                 "add_preset_no_exe_entry",
@@ -160,6 +161,7 @@ class WindowSmokeTests(unittest.TestCase):
                 "custom_integration_fields", "custom_integration_note", "custom_integration_ignores_default",
                 "custom_integration_forces_custom",
                 "builtin_integration_toggle", "integration_default_draft", "integration_default_locked",
+                "builtin_rule_editable", "builtin_rule_switch",
                 "integration_default_note", "builtin_official_integration", "integration_custom_draft",
                 "integration_custom_fields", "integration_custom_note", "integration_back_to_default",
                 "builtin_minimal_official_integration", "integration_back_to_custom",
@@ -178,7 +180,7 @@ class WindowSmokeTests(unittest.TestCase):
                 "settings_toggle", "settings_discard_enabled_when_dirty", "settings_unsaved_badge",
                 "settings_theme_draft", "settings_discard",
                 "settings_category_discord", "settings_auto_reconnect_draft", "settings_category_appearance",
-                "settings_category_advanced",
+                "settings_category_advanced", "settings_category_helper",
                 "settings_light_theme_applied", "settings_saved_file", "settings_saved_values",
                 "settings_clean_after_save", "settings_no_registry_edit_in_probe",
                 "settings_reset_draft", "settings_dark_restored", "settings_defaults_saved",

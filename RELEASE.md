@@ -1,6 +1,6 @@
 # Release guide
 
-Version: **1.1.0**. Keep these files in sync when the version changes:
+Version: **1.3.0**. Keep these files in sync when the version changes:
 `files/paths.py` (`VERSION`), `packaging/version_info.txt`,
 `installer/Custom Discord RPCs.iss`, `files/extension/manifest.json`,
 `CHANGELOG.md`.
@@ -9,9 +9,9 @@ Version: **1.1.0**. Keep these files in sync when the version changes:
 
 | Artifact | Path | Notes |
 |---|---|---|
-| Installer | `dist\Custom-Discord-RPCs-Setup-1.1.0.exe` | The only file end users need. |
+| Installer | `dist\Custom-Discord-RPCs-Setup-1.3.0.exe` | The only file end users need. |
 | App folder | `dist\Custom Discord RPCs\` | `Custom Discord RPCs.exe` + `_internal\` (icon, manifest, version resource). Produced by PyInstaller. |
-| Dev test ZIP | `dist\Custom-Discord-RPCs-v1.1.0-test.zip` | Optional. Source checkout for testers with Python 3.13. |
+| Dev test ZIP | `dist\Custom-Discord-RPCs-v1.3.0-test.zip` | Optional. Source checkout for testers with Python 3.13. |
 
 ## Build prerequisites (developers only)
 
@@ -20,9 +20,9 @@ Version: **1.1.0**. Keep these files in sync when the version changes:
   and installs the bundled `pypresence==4.6.2` and `Pillow==13.0.0` wheels
   offline.
 - PyInstaller: `.venv\Scripts\python.exe -m pip install pyinstaller`
-- Inno Setup: download from https://jrsoftware.org/isdl.php (the build below
-  was compiled with Inno Setup 7.1.1; 6.3 or newer should also work because
-  the script uses only long-supported directives and `UninstallSilent`).
+- Inno Setup: download from https://jrsoftware.org/isdl.php (the 1.3.0 build
+  below was compiled with Inno Setup 6.7.3; 6.3 or newer should also work
+  because the script uses only long-supported directives and `UninstallSilent`).
 
 ## Build steps
 
@@ -46,10 +46,10 @@ Run from the repository root in PowerShell or Git Bash:
 3. Compile the installer (adjust the ISCC path if Inno Setup is elsewhere):
 
    ```
-   "C:\Program Files (x86)\Inno Setup 7\ISCC.exe" "installer\Custom Discord RPCs.iss"
+   "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" "installer\Custom Discord RPCs.iss"
    ```
 
-   Result: `dist\Custom-Discord-RPCs-Setup-1.1.0.exe`.
+   Result: `dist\Custom-Discord-RPCs-Setup-1.3.0.exe`.
 
 4. Optional dev ZIP:
 
@@ -60,43 +60,78 @@ Run from the repository root in PowerShell or Git Bash:
 5. Record the hashes for the release page:
 
    ```
-   powershell -NoProfile -Command "Get-FileHash 'dist\Custom-Discord-RPCs-Setup-1.1.0.exe','dist\Custom Discord RPCs\Custom Discord RPCs.exe' -Algorithm SHA256 | Format-List"
+   powershell -NoProfile -Command "Get-FileHash 'dist\Custom-Discord-RPCs-Setup-1.3.0.exe','dist\Custom Discord RPCs\Custom Discord RPCs.exe' -Algorithm SHA256 | Format-List"
    ```
 
-## What was verified automatically (build machine, 2026-12-26)
+## 1.3.0 verification (build machine, 2026-12-30)
 
-- Full unittest suite: 217 tests pass, including the new 1.1.0 cases:
-  - tray status aggregation for all 8 combinations of Discord, bridge, and
-    extension, the tooltip text, the 3-minute heartbeat timeout, edge-triggered
-    icon switches (no repeats), the `/ping` heartbeat store, the green icon
-    build from the existing icon, and a `RuntimeService` integration test with
-    a real bridge and a short heartbeat timeout;
-  - update checker: semver edge cases (prereleases, build metadata, invalid
-    versions, leading zeros), strictly-newer detection, the 24-hour rate limit
-    and stored timestamp, the download URL allow-list, mocked GitHub API
-    responses (offered, up to date, draft/prerelease, missing asset, HTTP
-    errors, offline, bad JSON, oversized body), installer download checks
-    (name, size, SHA-256, redirect hosts, partial-file cleanup), and the
-    Settings status texts;
-  - UI probe on the real window: Settings > Updates category, the toggle, and
-    the **Update now** button state.
+- 221 unit and smoke tests pass. The built executable passed 155/155 UI
+  checks and 5/5 diagnostics against the running Discord desktop app.
+- Schema 3 data copied from the real user folder upgraded to schema 4 with
+  `presets.json.v3.bak`; the custom name, artwork, button, and website rule
+  remained intact. The live user data was not migrated by this build.
+- `dist\Custom Discord RPCs\Custom Discord RPCs.exe`: 3,888,810 bytes,
+  file/product version 1.3.0,
+  SHA-256 `56C67B70378A83BD46993B24216F1D5BC71653EF3CA203E8A080BBD5927767E2`.
+- `dist\Custom-Discord-RPCs-Setup-1.3.0.exe`: 18,440,876 bytes,
+  SHA-256 `1976541B100D18A963ABC1C1755CBAA922F49D0E1993B46B23FAC329CB3886A2`.
+- `dist\Custom-Discord-RPCs-v1.3.0-test.zip`: 10,405,943 bytes,
+  SHA-256 `AB8B2BD7E9B99D356AB6D456C4188EC9D96A71D13D0CB09DCE8EC1CE923ECD9F`.
+- The installed executable at `C:\Program Files\Custom Discord RPCs` is
+  version 1.3.0 and matches the built executable's SHA-256. The public
+  desktop shortcut targets it. On first launch the live presets migrated
+  from schema 3 to 4 and `presets.json.v3.bak` was created.
+
+## Previous 1.2.0 verification (build machine, 2026-12-30)
+
+- Full unittest suite: 217 tests pass, including the 1.2.0 cases:
+  - generic rule validation and matching for `desktop` / `website` / `either`
+    presets (including built-ins), list-order priority, per-preset timer keys
+    (`preset:<id>`), the 4 s hold, paused status, and idle reasons;
+  - presets schema version 3 migration from v2 (and older) payloads, bundled
+    rule backfill for `source_type: "builtin"` presets, `presets.json.v2.bak`
+    backup, and preservation of custom names, details, buttons, and integration;
+  - built-in Detection Information editing, `_draft_to_preset` blanking of
+    disabled drafts, and `_restore_default_presets` restoring only missing
+    built-ins while keeping surviving edits;
+  - Settings categories: **Browser Helper** (globe icon) between Appearance and
+    Advanced, Advanced storage-only, and no helper entry in Advanced;
+  - UI probe on the real window: editable built-in detection fields, the
+    `BUILT-IN` badge layout, the new settings category, and reset restoration.
+- Headless renders inspected for preset list (full and minimal), built-in
+  desktop/either presets, and Settings > General / Browser Helper / Advanced:
+  `BUILT-IN` badges fit in the header and Application ID field, built-in
+  Detection Information is editable, Browser Helper has its own category, and
+  Advanced shows storage only.
+- v2 -> v3 migration against a copy of the real user data (four presets,
+  schema 2, renamed `"Clipping Fortnite with Lyre"` with custom details, state,
+  artwork, and button): `presets.json` upgraded to version 3, custom name,
+  text, artwork, and button preserved, default rules filled
+  (`builtin-fortnite-lyre` -> website `https://play.geforcenow.com/fortnite`,
+  `builtin-fortnite-minimal` -> website Xbox URL, `builtin-roblox-lyre` ->
+  desktop `RobloxPlayerBeta.exe`, `minecraft-test` kept as `either`), and
+  `presets.json.v2.bak` written with version 2 and the original
+  `source_type: "builtin"` data.
 - PyInstaller 6.22.3 rebuilt `dist\Custom Discord RPCs\Custom Discord RPCs.exe`
-  (3,887,827 bytes, SHA-256
-  `87EABB6F4889DE6104FC818BCE9FC5A8E3748314CDD707307AA39FE236CBA1E1`) with
-  file/product version 1.1.0. The bundled extension manifest is 1.1.0 and its
-  `worker.js` contains the `/ping` heartbeat.
-- Inno Setup 7.1.1 compiled `installer\Custom Discord RPCs.iss` to
-  `dist\Custom-Discord-RPCs-Setup-1.1.0.exe` (18,434,487 bytes, SHA-256
-  `1CA026B2D6B316D1BCBCCBD8DF16AD7A66A523DFB631C8CE29CEFD1428F7E6E4`).
+  (3,883,848 bytes, SHA-256
+  `D59A1F52D8F419C745E64CDA03F9B00F594CF1238E42682D088C19A9CB6AB72E`) with
+  file/product version 1.2.0. The bundled extension manifest is 1.2.0.
+- Inno Setup 6.7.3 compiled `installer\Custom Discord RPCs.iss` to
+  `dist\Custom-Discord-RPCs-Setup-1.2.0.exe` (18,436,175 bytes, SHA-256
+  `98F3796C239F99267F89146FC9A7AF6195EAE3459E18A1B8E93FF41FAA019F26`).
+  A sandboxed silent install/uninstall with a temporary AppId installed the
+  app files and removed them cleanly.
 - `--diag` on the built exe against running Discord desktop (Sunbird): 5 of 5
   PASS (`config`, `discord-pipe`, `discord-ipc`, `bridge`, `extension`), exit
   code 0, report written to `diag-report.txt`.
+- `--ui-probe` on the built exe: 145 checks, 0 failed, exit code 0.
 - `--smoke-quit-ms` on the built exe: starts and quits cleanly, `logs\app.log`
   ends with `Application exited`, no traceback, and no `settings.json` is
   written (headless modes skip update checks).
 - `files\scripts\build_test_zip.py` built
-  `dist\Custom-Discord-RPCs-v1.1.0-test.zip` (88 files) and passed its path and
-  text checks.
+  `dist\Custom-Discord-RPCs-v1.2.0-test.zip` (88 files, 10,403,805 bytes,
+  SHA-256 `27E1ABA251D30B24426401E768EE226017801D8ABCE876EA240B5114210F145D`)
+  and passed its path and text checks.
 
 ## What was NOT verified automatically
 
@@ -134,7 +169,7 @@ Do these before publishing, using `scripts/VERIFY_LIVE.md` and
   .venv\Scripts\python.exe -m PyInstaller --noconfirm --clean "Custom Discord RPCs.spec"
   signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f cert.pfx /p <password> "dist\Custom Discord RPCs\Custom Discord RPCs.exe"
   ISCC.exe "installer\Custom Discord RPCs.iss"
-  signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f cert.pfx /p <password> "dist\Custom-Discord-RPCs-Setup-1.1.0.exe"
+  signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f cert.pfx /p <password> "dist\Custom-Discord-RPCs-Setup-1.3.0.exe"
   ```
 
   Do not commit the certificate or password. Verify with
@@ -144,10 +179,10 @@ Do these before publishing, using `scripts/VERIFY_LIVE.md` and
 
 ## Release notes checklist
 
-- [ ] Version 1.1.0 everywhere (see top of this file).
+- [ ] Version 1.3.0 everywhere (see top of this file).
 - [ ] Test suite green on the release commit.
 - [ ] PyInstaller and Inno Setup builds done from that commit.
 - [ ] `--diag` all PASS on a machine with real Discord desktop.
 - [ ] `scripts/VERIFY_LIVE.md` signed off (at least Chrome and one clean VM).
 - [ ] SHA-256 hashes and the SmartScreen note in the release notes.
-- [ ] `CHANGELOG.md` has the 1.1.0 section.
+- [ ] `CHANGELOG.md` has the 1.3.0 section.

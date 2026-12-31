@@ -24,7 +24,7 @@ class PresetCorruptionTests(unittest.TestCase):
             presets, event = storage.load_or_recover_presets(data_dir)
             self.assertEqual(len(presets), 4)
             self.assertEqual(
-                [p["id"] for p in presets if p.get("source_type") == "builtin"],
+                [p["id"] for p in presets if p.get("kind") != "custom"],
                 ["builtin-fortnite-minimal", "builtin-fortnite-lyre", "builtin-roblox-lyre"],
             )
             self.assertIsNotNone(event)

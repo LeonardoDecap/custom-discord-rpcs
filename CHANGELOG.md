@@ -4,6 +4,68 @@ All notable changes to Custom Discord RPCs are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning.
 
+## [1.3.0] - 2026-12-30
+
+### Added
+- Multiple executable and website detections per preset. Use **Add app** or
+  **Add site** and the remove button; any listed detection can activate the
+  preset. Browse is available for each desktop entry.
+- Browser Helper in the main left navigation, with a browser icon.
+
+### Changed
+- Preset schema version 4 migrates existing single-value rules to lists and
+  saves a backup of the previous file.
+- General shows only startup and tray controls. Theme remains in Appearance,
+  Discord controls remain in Discord. Settings has a distinct gear icon.
+
+## [1.2.0] - 2026-12-30
+
+Editable detection for every preset, a dedicated Browser Helper settings page,
+and a fix for clipped built-in badges.
+
+### Added
+- **Detection Information** for all presets, built-ins included: choose
+  **Desktop app**, **Website**, or **Either**, edit the executable (**Browse**
+  picks it) and website URL, and test or save the change. Built-in presets keep
+  the `BUILT-IN` badge, default artwork and Default/Custom integration
+  switching, while their trigger rules are fully editable.
+- **Browser Helper** is now its own category in **Settings**, with a globe
+  icon, moved out of **Advanced**. It shows the relay status and **Open Browser
+  Helper**; **Advanced** now holds only the data and logs folders.
+
+### Changed
+- Detection is rule-driven for every preset: an enabled preset matches from
+  its own source type, executable, and website URL. The first enabled matching
+  preset in list order wins.
+- Built-in defaults ship with real editable rules: **Fortnite** watches the
+  Xbox Cloud Gaming Fortnite page, **Fortnite with Lyre** watches the GeForce
+  NOW Fortnite page, and **Roblox with Lyre** watches
+  `RobloxPlayerBeta.exe`. Names and official artwork are unchanged.
+- Source labels are **Desktop app**, **Website**, and **Either** (previously
+  `Cloud gaming` / `Desktop or cloud`). `Lyre.exe` is no longer required for
+  any built-in and is treated as an ordinary process.
+- Each preset has its own timer. A short trigger dropout (up to 4 s) holds the
+  current preset, presence, and timer; switching presets starts a new timer for
+  the newly selected preset. Pausing clears presence, and resuming keeps the
+  timer if the trigger stayed active.
+- `presets.json` schema version 3. Existing version 2 data upgrades on first
+  start: built-ins that used `source_type: "builtin"` get their default
+  editable rules filled in, blank rule fields are filled, and names, details,
+  artwork, integration choice, and custom presets are kept. A
+  `presets.json.v2.bak` backup is written first.
+
+### Fixed
+- The `BUILT-IN` badge no longer clips or overflows: scene text with centered
+  or middle anchoring is now positioned from its measured bounds, and the
+  badge uses the new `globe` icon for website detection.
+- Preset sidebar tip and help text describe list-order priority instead of the
+  removed Fortnite/Lyre priority rules.
+- Version 1.2.0 (app, extension manifest, file version resource, installer).
+
+### Notes
+- The unpacked browser extension does not update itself. Reload it in
+  `chrome://extensions` after an app update.
+
 ## [1.1.0] - 2026-12-26
 
 A green tray icon when everything is connected, and an update checker that asks

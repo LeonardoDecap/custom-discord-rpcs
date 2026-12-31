@@ -100,7 +100,10 @@ helper extension posts open tab URLs and titles to a small HTTP bridge on
 
 User data lives in `%LOCALAPPDATA%\Custom Discord RPCs`:
 
-- `presets.json` - your presets (schema version 2).
+- `presets.json` - your presets (schema version 4). Every preset, built-ins
+  included, stores editable detection rules: `source_type` (`desktop`,
+  `website`, `either`), `app_paths` and `website_urls` arrays. `app_path`
+  and `website_url` mirror the first entries for compatibility.
 - `settings.json` - written when you click **Save Settings** and after an update
   check (to store `last_update_check`; schema version 2). It holds the
   `check_for_updates` toggle (default on).
@@ -118,7 +121,18 @@ User data lives in `%LOCALAPPDATA%\Custom Discord RPCs`:
 - Upgrades migrate automatically. A 0.1.0 data folder (flat `settings.json`,
   `presets.json` version 1) upgrades to the current schema on first start,
   keeps your presets and settings, and leaves a backup next to each file
-  (`settings.json.v0.1.bak`, `presets.json.v1.bak`).
+  (`settings.json.v0.1.bak`, `presets.json.v1.bak`). A version 2
+  `presets.json` upgrades to version 4 the same way: built-ins get their
+  bundled editable rules where the old file used `source_type: "builtin"` or
+  left rule fields blank, existing edits are kept, and the previous file is
+  saved as `presets.json.v2.bak`. Version 3 upgrades to version 4 with
+  `presets.json.v3.bak`; its single app and website values become one-entry
+  arrays without changing existing names or artwork.
+- The engine evaluates enabled presets in list order on every tick. The first
+  preset whose rule matches (desktop process, open website tab, or either)
+  wins. Timer state is kept per preset (`preset:<id>`), and a 4 s hold keeps
+  the current preset through short trigger dropouts. Paused clears the
+  selection while detection and timers keep running.
 - Unhandled errors never fail silently. Exceptions in Tk callbacks, worker
   threads, and the main thread are logged with the full traceback, and the app
   shows an error dialog ("Something went wrong - details were saved to the
